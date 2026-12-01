@@ -13,6 +13,7 @@ whenever new information arrives:
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from datetime import datetime
 from typing import Optional
 
@@ -135,6 +136,41 @@ class MemoryEngine:
 
         initial_conf = round(min(MAX_CONFIDENCE, provenance.source_type.weight()), 4)
 
+        # Start the SQLite write transaction *after* claim extraction so optional
+        # external LLM network calls never hold a database lock.
+        tx_context = (
+            nullcontext()
+            if getattr(self.store, "_in_transaction", False)
+            else self.store.transaction()
+        )
+        with tx_context:
+            return self._ingest_within_transaction(
+                content=content,
+                provenance=provenance,
+                claim_entity=claim_entity,
+                claim_attr=claim_attr,
+                claim_value=claim_value,
+                claim_scope=claim_scope,
+                roles=roles,
+                event_time=event_time,
+                initial_conf=initial_conf,
+                depends_on_ids=depends_on_ids,
+            )
+
+    def _ingest_within_transaction(
+        self,
+        content: str,
+        provenance: SourceProvenance,
+        claim_entity: str,
+        claim_attr: str,
+        claim_value: str,
+        claim_scope: dict[str, str],
+        roles: list[str],
+        event_time: datetime,
+        initial_conf: float,
+        depends_on_ids: Optional[list[str]],
+    ) -> IngestionResult:
+        """Execute conflict detection and all graph writes inside one atomic transaction."""
         # 2. Find existing active, contested, or needs_review candidates for (entity, attribute)
         all_candidates = self.store.find_by_entity_attribute(claim_entity, claim_attr)
         candidates = [
