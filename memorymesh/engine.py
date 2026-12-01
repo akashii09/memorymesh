@@ -193,8 +193,8 @@ class MemoryEngine:
         claim_attr = attribute or extracted["attribute"]
         claim_value = value or extracted["value"]
         claim_scope = context_scope if context_scope is not None else extracted.get("context_scope", {})
-        explicit_allowed_roles = allowed_roles if allowed_roles else None
-        roles = explicit_allowed_roles or ["all"]
+        explicit_allowed_roles = list(allowed_roles) if allowed_roles is not None else None
+        roles = explicit_allowed_roles if explicit_allowed_roles is not None else ["all"]
 
         # Seed corroborating_sources with the originating source_id so self-repeats are ignored
         if provenance.source_id not in provenance.corroborating_sources:
@@ -482,13 +482,14 @@ class MemoryEngine:
 
         # D1: Incoming source has STRICTLY HIGHER authority -> SUPERSEDE existing memories
         if incoming_weight > max_existing_weight:
+            supersede_roles = self._resolve_modify_roles(explicit_allowed_roles, same_scope)
             new_node = self._create_and_link_dependencies(
                 content=content,
                 entity=claim_entity,
                 attribute=claim_attr,
                 value=claim_value,
                 context_scope=claim_scope,
-                allowed_roles=roles,
+                allowed_roles=supersede_roles,
                 valid_from=event_time,
                 status=MemoryStatus.ACTIVE,
                 confidence=initial_conf,
