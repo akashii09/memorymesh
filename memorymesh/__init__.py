@@ -19,6 +19,13 @@ from memorymesh.models import (
     SourceAuthority,
     SourceProvenance,
 )
+from memorymesh.retriever import (
+    ExcludedMemory,
+    ExclusionReason,
+    MemoryRetriever,
+    RetrievalResult,
+    ScoredMemory,
+)
 from memorymesh.store import MemoryGraphStore
 
 __all__ = [
@@ -32,5 +39,10 @@ __all__ = [
     "ResolutionAction",
     "SourceAuthority",
     "SourceProvenance",
+    "ExcludedMemory",
+    "ExclusionReason",
+    "MemoryRetriever",
+    "RetrievalResult",
+    "ScoredMemory",
     "MemoryGraphStore",
 ]

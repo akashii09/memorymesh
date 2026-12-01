@@ -18,7 +18,7 @@ from typing import Any, Optional
 import requests
 
 from memorymesh.config import Settings, get_settings
-from memorymesh.models import MemoryNode
+from memorymesh.models import MemoryNode, MemoryStatus
 
 
 class LLMAdapter:
@@ -77,12 +77,29 @@ class LLMAdapter:
                 return answer
 
         # Deterministic grounded response (zero hallucination risk)
-        lines = [f"Based on {len(valid_memories)} verified active memory record(s):"]
+        needs_review_nodes = [m for m in valid_memories if m.status == MemoryStatus.NEEDS_REVIEW]
+        if needs_review_nodes:
+            header = (
+                f"Based on {len(valid_memories)} retrieved memory record(s) "
+                f"(WARNING: {len(needs_review_nodes)} marked NEEDS_REVIEW and NOT verified):"
+            )
+        else:
+            header = f"Based on {len(valid_memories)} active memory record(s):"
+
+        lines = [header]
         for m in valid_memories:
             scope = f" [{m.context_scope}]" if m.context_scope else ""
-            lines.append(
-                f"- {m.content}{scope} (confidence={m.confidence:.2f}, source={m.provenance.source_type.value})"
-            )
+            if m.status == MemoryStatus.NEEDS_REVIEW:
+                tag = "[NEEDS_REVIEW - NOT VERIFIED]"
+                reason = m.decision_reason or "Upstream dependency changed; verify before relying on this."
+                lines.append(
+                    f"- {tag} {m.content}{scope} (confidence={m.confidence:.2f}, "
+                    f"source={m.provenance.source_type.value}) | Review warning: {reason}"
+                )
+            else:
+                lines.append(
+                    f"- {m.content}{scope} (confidence={m.confidence:.2f}, source={m.provenance.source_type.value})"
+                )
         if superseded_or_rejected:
             lines.append(
                 f"Note: {len(superseded_or_rejected)} outdated/rejected/contested record(s) were excluded."
@@ -196,21 +213,32 @@ class LLMAdapter:
         valid_memories: list[MemoryNode],
         excluded: list[MemoryNode],
     ) -> Optional[str]:
-        """Ask Gemini to answer strictly from verified MemoryMesh nodes."""
-        valid_block = "\n".join(
-            f"- [{m.id}] {m.content} (confidence={m.confidence:.2f}, source={m.provenance.source_type.value})"
-            for m in valid_memories
-        )
+        """Ask Gemini to answer strictly from authorized MemoryMesh nodes."""
+        valid_lines: list[str] = []
+        for m in valid_memories:
+            if m.status == MemoryStatus.NEEDS_REVIEW:
+                valid_lines.append(
+                    f"- [{m.id}] [NEEDS_REVIEW - NOT VERIFIED] {m.content} "
+                    f"(confidence={m.confidence:.2f}, source={m.provenance.source_type.value}, "
+                    f"review_warning={m.decision_reason})"
+                )
+            else:
+                valid_lines.append(
+                    f"- [{m.id}] {m.content} (confidence={m.confidence:.2f}, source={m.provenance.source_type.value})"
+                )
+        valid_block = "\n".join(valid_lines)
         excluded_block = "\n".join(
             f"- [{m.id}] {m.content} (status={m.status.value}, reason={m.decision_reason})"
             for m in excluded
         )
         prompt = (
             "You are MemoryMesh, a conflict-aware AI memory assistant.\n"
-            "Answer the user question using ONLY the VALID ACTIVE MEMORIES.\n"
+            "Answer the user question using ONLY the RETRIEVED MEMORIES below.\n"
+            "If any memory is marked [NEEDS_REVIEW - NOT VERIFIED], you MUST attach its review warning "
+            "and MUST NEVER present it as a verified fact.\n"
             "Briefly mention if any outdated or rejected memories were ignored.\n\n"
             f"Question: {question}\n\n"
-            f"VALID ACTIVE MEMORIES:\n{valid_block}\n\n"
+            f"RETRIEVED MEMORIES:\n{valid_block}\n\n"
             f"EXCLUDED (HISTORICAL/REJECTED/CONTESTED):\n{excluded_block or 'None'}"
         )
         return self._call_gemini(prompt, expect_json=False)
@@ -268,8 +296,20 @@ class LLMAdapter:
         excluded: list[MemoryNode],
     ) -> Optional[str]:
         """Optional OpenAI grounded synthesis."""
-        valid_block = "\n".join(f"- {m.content}" for m in valid_memories)
-        prompt = f"Answer using only these valid memories:\n{valid_block}\n\nQuestion: {question}"
+        valid_lines = [
+            (
+                f"- [NEEDS_REVIEW - NOT VERIFIED] {m.content} (review_warning={m.decision_reason})"
+                if m.status == MemoryStatus.NEEDS_REVIEW
+                else f"- {m.content}"
+            )
+            for m in valid_memories
+        ]
+        valid_block = "\n".join(valid_lines)
+        prompt = (
+            "Answer using only these memories. Never present NEEDS_REVIEW items as verified facts; "
+            "include their review warnings:\n"
+            f"{valid_block}\n\nQuestion: {question}"
+        )
         return self._call_openai(prompt)
 
     def _call_openai(self, prompt: str) -> Optional[str]:
