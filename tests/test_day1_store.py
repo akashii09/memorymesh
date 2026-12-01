@@ -195,3 +195,63 @@ def test_dependency_cascade_traversal(temp_store: MemoryGraphStore):
     dependent_ids = {d.id for d in dependents}
     assert dependent_ids == {sms_2fa.id, alert_rule.id}
     assert len(temp_store.get_audit_log()) >= 5
+
+
+def test_local_claim_extraction_extended_patterns():
+    """Verify new Pattern 1 & Pattern 2 verbs while preserving Pattern 3 and fallback."""
+    adapter = LLMAdapter(Settings(memorymesh_llm_mode="local"))
+
+    runs_on = adapter.extract_claim("Server A runs on Python 3.12.")
+    assert runs_on == {
+        "entity": "server_a",
+        "attribute": "python_version",
+        "value": "3.12",
+        "context_scope": {},
+    }
+
+    targets = adapter.extract_claim("Server A targets Python 3.12 in staging.")
+    assert targets == {
+        "entity": "server_a",
+        "attribute": "python_version",
+        "value": "3.12",
+        "context_scope": {"env": "staging"},
+    }
+
+    upgraded = adapter.extract_claim("Server A's Python version upgraded to 3.12.")
+    assert upgraded == {
+        "entity": "server_a",
+        "attribute": "python_version",
+        "value": "3.12",
+        "context_scope": {},
+    }
+
+    set_to = adapter.extract_claim("Server A's Python version set to 3.12.")
+    assert set_to == {
+        "entity": "server_a",
+        "attribute": "python_version",
+        "value": "3.12",
+        "context_scope": {},
+    }
+
+    # Existing Pattern 3 and fallback behavior preserved
+    pattern3 = adapter.extract_claim("Server A requires TLS 1.3.")
+    assert pattern3["entity"] == "server_a"
+    assert pattern3["attribute"] == "state"
+    assert pattern3["value"] == "TLS 1.3"
+
+    fallback = adapter.extract_claim("Unpatterned compliance log entry")
+    assert fallback["attribute"] == "fact"
+    assert fallback["value"] == "Unpatterned compliance log entry"
+
+
+def test_package_top_level_exports():
+    """MemoryEngine and LLMAdapter are exported at package top level without circular imports."""
+    import memorymesh
+    from memorymesh import LLMAdapter as TopLLMAdapter
+    from memorymesh import MemoryEngine as TopMemoryEngine
+    from memorymesh.engine import MemoryEngine as SubMemoryEngine
+
+    assert TopMemoryEngine is SubMemoryEngine
+    assert TopLLMAdapter is LLMAdapter
+    assert "MemoryEngine" in memorymesh.__all__
+    assert "LLMAdapter" in memorymesh.__all__

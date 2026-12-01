@@ -130,9 +130,9 @@ class LLMAdapter:
         # Remove trailing environment qualifier for cleaner value extraction
         text_no_env = re.sub(r"\s+in\s+(prod|production|staging|dev|development)\b", "", cleaned, flags=re.I).strip()
 
-        # Pattern 1: "<Entity> uses/migrated to/upgraded to/runs Python <version>"
+        # Pattern 1: "<Entity> uses/migrated to/upgraded to/runs/runs on/switched to/targets Python <version>"
         py_match = re.match(
-            r"^(?P<ent>.+?)\s+(?:uses|migrated to|upgraded to|runs|switched to)\s+python\s+(?P<val>[\d.]+)$",
+            r"^(?P<ent>.+?)\s+(?:uses|migrated to|upgraded to|runs on|runs|switched to|targets)\s+python\s+(?P<val>[\d.]+)$",
             text_no_env,
             flags=re.I,
         )
@@ -144,9 +144,9 @@ class LLMAdapter:
                 "context_scope": context_scope,
             }
 
-        # Pattern 2: "<Entity>'s <attribute> is/changed to/updated to <value>"
+        # Pattern 2: "<Entity>'s <attribute> is/was/changed to/updated to/upgraded to/set to/is now <value>"
         possessive_match = re.match(
-            r"^(?P<ent>.+?)'s\s+(?P<attr>.+?)\s+(?:is|was|changed to|updated to|is now)\s+(?P<val>.+)$",
+            r"^(?P<ent>.+?)'s\s+(?P<attr>.+?)\s+(?:is|was|changed to|updated to|upgraded to|set to|is now)\s+(?P<val>.+)$",
             text_no_env,
             flags=re.I,
         )

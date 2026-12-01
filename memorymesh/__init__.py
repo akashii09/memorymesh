@@ -9,6 +9,8 @@ Day 1 core package containing:
 """
 
 from memorymesh.config import Settings, get_settings
+from memorymesh.engine import MemoryEngine
+from memorymesh.llm_adapter import LLMAdapter
 from memorymesh.models import (
     EdgeType,
     IngestionResult,
@@ -31,6 +33,8 @@ from memorymesh.store import MemoryGraphStore
 __all__ = [
     "Settings",
     "get_settings",
+    "MemoryEngine",
+    "LLMAdapter",
     "EdgeType",
     "IngestionResult",
     "MemoryEdge",
