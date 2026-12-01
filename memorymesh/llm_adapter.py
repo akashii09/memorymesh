@@ -1,0 +1,291 @@
+"""
+Hybrid LLM & Local Reasoning Adapter for MemoryMesh.
+
+Design principle:
+- Works 100% locally with ZERO API keys (deterministic parser + grounded templates).
+- When GEMINI_API_KEY is present in `.env`, upgrades natural-language claim extraction
+  and grounded answer synthesis using Google Gemini (prioritized over OpenAI).
+- Automatically falls back to local mode if an API call times out or fails, so live
+  hackathon demos never crash!
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Optional
+
+import requests
+
+from memorymesh.config import Settings, get_settings
+from memorymesh.models import MemoryNode
+
+
+class LLMAdapter:
+    """Unified interface for Local, Gemini (Priority 1), and OpenAI (Priority 2) calls."""
+
+    def __init__(self, settings: Optional[Settings] = None) -> None:
+        self.settings = settings or get_settings()
+
+    @property
+    def provider(self) -> str:
+        """Return currently active provider: 'gemini', 'openai', or 'local'."""
+        return self.settings.active_provider()
+
+    def extract_claim(self, text: str) -> dict[str, Any]:
+        """
+        Convert a raw English sentence into a structured claim:
+        {
+            "entity": "...",
+            "attribute": "...",
+            "value": "...",
+            "context_scope": {...}
+        }
+        Uses Gemini if configured, otherwise runs the fast local pattern extractor.
+        """
+        if self.provider == "gemini":
+            gemini_result = self._extract_with_gemini(text)
+            if gemini_result is not None:
+                return gemini_result
+        elif self.provider == "openai":
+            openai_result = self._extract_with_openai(text)
+            if openai_result is not None:
+                return openai_result
+
+        return self._extract_locally(text)
+
+    def synthesize_answer(
+        self,
+        question: str,
+        valid_memories: list[MemoryNode],
+        superseded_or_rejected: Optional[list[MemoryNode]] = None,
+    ) -> str:
+        """
+        Generate a clear, grounded answer from retrieved memories.
+        Uses Gemini when configured, or a deterministic grounded summary locally.
+        """
+        if not valid_memories:
+            return "No currently valid, authorized memory answers this question."
+
+        if self.provider == "gemini":
+            answer = self._answer_with_gemini(question, valid_memories, superseded_or_rejected or [])
+            if answer:
+                return answer
+        elif self.provider == "openai":
+            answer = self._answer_with_openai(question, valid_memories, superseded_or_rejected or [])
+            if answer:
+                return answer
+
+        # Deterministic grounded response (zero hallucination risk)
+        lines = [f"Based on {len(valid_memories)} verified active memory record(s):"]
+        for m in valid_memories:
+            scope = f" [{m.context_scope}]" if m.context_scope else ""
+            lines.append(
+                f"- {m.content}{scope} (confidence={m.confidence:.2f}, source={m.provenance.source_type.value})"
+            )
+        if superseded_or_rejected:
+            lines.append(
+                f"Note: {len(superseded_or_rejected)} outdated/rejected/contested record(s) were excluded."
+            )
+        return "\n".join(lines)
+
+    # ------------------------------------------------------------------
+    # Local Deterministic Extractor (Works 100% Offline)
+    # ------------------------------------------------------------------
+    def _extract_locally(self, text: str) -> dict[str, Any]:
+        """
+        Rule-based claim parser for common engineering & enterprise facts.
+        Example: "Server A migrated to Python 3.12 in prod"
+          -> entity="server_a", attribute="python_version", value="3.12", context_scope={"env": "prod"}
+        """
+        cleaned = text.strip().rstrip(".")
+        lower = cleaned.lower()
+
+        # Detect context tags like staging / prod / production / dev / work / personal
+        context_scope: dict[str, str] = {}
+        if re.search(r"\b(prod|production)\b", lower):
+            context_scope["env"] = "prod"
+        elif re.search(r"\bstaging\b", lower):
+            context_scope["env"] = "staging"
+        elif re.search(r"\b(dev|development)\b", lower):
+            context_scope["env"] = "dev"
+
+        # Remove trailing environment qualifier for cleaner value extraction
+        text_no_env = re.sub(r"\s+in\s+(prod|production|staging|dev|development)\b", "", cleaned, flags=re.I).strip()
+
+        # Pattern 1: "<Entity> uses/migrated to/upgraded to/runs Python <version>"
+        py_match = re.match(
+            r"^(?P<ent>.+?)\s+(?:uses|migrated to|upgraded to|runs|switched to)\s+python\s+(?P<val>[\d.]+)$",
+            text_no_env,
+            flags=re.I,
+        )
+        if py_match:
+            return {
+                "entity": self._slug(py_match.group("ent")),
+                "attribute": "python_version",
+                "value": py_match.group("val"),
+                "context_scope": context_scope,
+            }
+
+        # Pattern 2: "<Entity>'s <attribute> is/changed to/updated to <value>"
+        possessive_match = re.match(
+            r"^(?P<ent>.+?)'s\s+(?P<attr>.+?)\s+(?:is|was|changed to|updated to|is now)\s+(?P<val>.+)$",
+            text_no_env,
+            flags=re.I,
+        )
+        if possessive_match:
+            return {
+                "entity": self._slug(possessive_match.group("ent")),
+                "attribute": self._slug(possessive_match.group("attr")),
+                "value": possessive_match.group("val").strip(),
+                "context_scope": context_scope,
+            }
+
+        # Pattern 3: "<Entity> <verb> <value>" fallback
+        generic_match = re.match(
+            r"^(?P<ent>[A-Za-z0-9_ -]+?)\s+(?:is|uses|has|migrated to|requires)\s+(?P<val>.+)$",
+            text_no_env,
+            flags=re.I,
+        )
+        if generic_match:
+            return {
+                "entity": self._slug(generic_match.group("ent")),
+                "attribute": "state",
+                "value": generic_match.group("val").strip(),
+                "context_scope": context_scope,
+            }
+
+        return {
+            "entity": self._slug(text_no_env[:40]),
+            "attribute": "fact",
+            "value": text_no_env,
+            "context_scope": context_scope,
+        }
+
+    @staticmethod
+    def _slug(value: str) -> str:
+        """Normalize names like 'Server A' -> 'server_a'."""
+        return re.sub(r"[^a-z0-9]+", "_", value.strip().lower()).strip("_") or "unknown"
+
+    # ------------------------------------------------------------------
+    # Priority 1: Google Gemini REST Integration
+    # ------------------------------------------------------------------
+    def _extract_with_gemini(self, text: str) -> Optional[dict[str, Any]]:
+        """Call Gemini API to extract structured (entity, attribute, value, context_scope)."""
+        prompt = (
+            "Extract a single structured fact from the text below as valid JSON with keys: "
+            '"entity" (lowercase snake_case), "attribute" (lowercase snake_case), '
+            '"value" (string), and "context_scope" (object of string key/values, e.g. {"env":"prod"} or {}).\n'
+            f"Text: {text}"
+        )
+        raw = self._call_gemini(prompt, expect_json=True)
+        if not raw:
+            return None
+        try:
+            data = json.loads(raw)
+            if all(k in data for k in ("entity", "attribute", "value")):
+                data.setdefault("context_scope", {})
+                return data
+        except json.JSONDecodeError:
+            return None
+        return None
+
+    def _answer_with_gemini(
+        self,
+        question: str,
+        valid_memories: list[MemoryNode],
+        excluded: list[MemoryNode],
+    ) -> Optional[str]:
+        """Ask Gemini to answer strictly from verified MemoryMesh nodes."""
+        valid_block = "\n".join(
+            f"- [{m.id}] {m.content} (confidence={m.confidence:.2f}, source={m.provenance.source_type.value})"
+            for m in valid_memories
+        )
+        excluded_block = "\n".join(
+            f"- [{m.id}] {m.content} (status={m.status.value}, reason={m.decision_reason})"
+            for m in excluded
+        )
+        prompt = (
+            "You are MemoryMesh, a conflict-aware AI memory assistant.\n"
+            "Answer the user question using ONLY the VALID ACTIVE MEMORIES.\n"
+            "Briefly mention if any outdated or rejected memories were ignored.\n\n"
+            f"Question: {question}\n\n"
+            f"VALID ACTIVE MEMORIES:\n{valid_block}\n\n"
+            f"EXCLUDED (HISTORICAL/REJECTED/CONTESTED):\n{excluded_block or 'None'}"
+        )
+        return self._call_gemini(prompt, expect_json=False)
+
+    def _call_gemini(self, prompt: str, expect_json: bool = False) -> Optional[str]:
+        """Make a safe REST call to Google Gemini; return None on any network/API error."""
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{self.settings.gemini_model}:generateContent"
+        )
+        payload: dict[str, Any] = {
+            "contents": [{"parts": [{"text": prompt}]}],
+        }
+        if expect_json:
+            payload["generationConfig"] = {"responseMimeType": "application/json"}
+
+        try:
+            resp = requests.post(
+                url,
+                params={"key": self.settings.gemini_api_key},
+                json=payload,
+                timeout=12,
+            )
+            resp.raise_for_status()
+            body = resp.json()
+            return body["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception:
+            return None
+
+    # ------------------------------------------------------------------
+    # Priority 2: OpenAI REST Integration (Optional Fallback)
+    # ------------------------------------------------------------------
+    def _extract_with_openai(self, text: str) -> Optional[dict[str, Any]]:
+        """Optional OpenAI structured claim extraction."""
+        prompt = (
+            "Return JSON with keys entity (snake_case), attribute (snake_case), value (string), "
+            f"context_scope (object) for: {text}"
+        )
+        raw = self._call_openai(prompt)
+        if not raw:
+            return None
+        try:
+            data = json.loads(raw)
+            if all(k in data for k in ("entity", "attribute", "value")):
+                data.setdefault("context_scope", {})
+                return data
+        except json.JSONDecodeError:
+            return None
+        return None
+
+    def _answer_with_openai(
+        self,
+        question: str,
+        valid_memories: list[MemoryNode],
+        excluded: list[MemoryNode],
+    ) -> Optional[str]:
+        """Optional OpenAI grounded synthesis."""
+        valid_block = "\n".join(f"- {m.content}" for m in valid_memories)
+        prompt = f"Answer using only these valid memories:\n{valid_block}\n\nQuestion: {question}"
+        return self._call_openai(prompt)
+
+    def _call_openai(self, prompt: str) -> Optional[str]:
+        """Safe OpenAI chat-completions REST call."""
+        try:
+            resp = requests.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={"Authorization": f"Bearer {self.settings.openai_api_key}"},
+                json={
+                    "model": self.settings.openai_model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": 0.1,
+                },
+                timeout=12,
+            )
+            resp.raise_for_status()
+            return resp.json()["choices"][0]["message"]["content"]
+        except Exception:
+            return None

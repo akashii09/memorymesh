@@ -1,0 +1,17 @@
+# Core data validation and settings
+pydantic>=2.6.0
+pydantic-settings>=2.2.0
+python-dotenv>=1.0.0
+
+# HTTP client for optional Gemini / OpenAI REST calls
+requests>=2.31.0
+
+# Web API & server (used starting Day 4 for FastAPI + Graph UI)
+fastapi>=0.111.0
+uvicorn>=0.30.0
+
+# Graph utilities (optional helper alongside built-in adjacency traversal)
+networkx>=3.3
+
+# Testing
+pytest>=8.0.0

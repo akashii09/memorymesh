@@ -1,0 +1,22 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment secrets (never commit real API keys!)
+.env
+
+# Local SQLite database & generated artifacts
+*.db
+*.sqlite3
+benchmark_results.json
+benchmark_results.csv
+
+# OS files
+.DS_Store

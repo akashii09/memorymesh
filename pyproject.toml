@@ -1,0 +1,9 @@
+[project]
+name = "memorymesh"
+version = "0.1.0"
+description = "Conflict-Aware Long-Term AI Memory"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
