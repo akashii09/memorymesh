@@ -312,12 +312,64 @@ class MemoryEngine:
                 explanation=f"New claim coexists with {len(candidates)} memory(ies) due to distinct context scope.",
             )
 
-        # Branch C: Same value in same context -> MERGE (Duplicate / Corroboration check)
+        # Branch C: Same value in same context -> check CONTESTED guard, authority upgrade, or MERGE
+        incoming_weight = provenance.source_type.weight()
+        max_existing_weight = max(n.provenance.source_type.weight() for n in same_scope)
+        has_contested = any(n.status == MemoryStatus.CONTESTED for n in same_scope)
+
         matching_value_nodes = [
             n for n in same_scope if self._normalize(n.value) == self._normalize(claim_value)
         ]
         if matching_value_nodes:
+            if has_contested:
+                if incoming_weight > max_existing_weight:
+                    return self._resolve_contested_by_confirmation(
+                        content=content,
+                        provenance=provenance,
+                        claim_entity=claim_entity,
+                        claim_attr=claim_attr,
+                        claim_value=claim_value,
+                        claim_scope=claim_scope,
+                        explicit_allowed_roles=explicit_allowed_roles,
+                        event_time=event_time,
+                        initial_conf=initial_conf,
+                        depends_on_ids=depends_on_ids,
+                        same_scope=same_scope,
+                        matching_value_nodes=matching_value_nodes,
+                    )
+                return self._handle_contested_same_value_non_higher(
+                    content=content,
+                    provenance=provenance,
+                    claim_entity=claim_entity,
+                    claim_attr=claim_attr,
+                    claim_value=claim_value,
+                    claim_scope=claim_scope,
+                    roles=roles,
+                    event_time=event_time,
+                    initial_conf=initial_conf,
+                    depends_on_ids=depends_on_ids,
+                    same_scope=same_scope,
+                    matching_value_nodes=matching_value_nodes,
+                    incoming_weight=incoming_weight,
+                    max_existing_weight=max_existing_weight,
+                )
+
             target = matching_value_nodes[0]
+            if incoming_weight > target.provenance.source_type.weight():
+                return self._upgrade_active_by_confirmation(
+                    content=content,
+                    provenance=provenance,
+                    claim_entity=claim_entity,
+                    claim_attr=claim_attr,
+                    claim_value=claim_value,
+                    claim_scope=claim_scope,
+                    explicit_allowed_roles=explicit_allowed_roles,
+                    event_time=event_time,
+                    initial_conf=initial_conf,
+                    depends_on_ids=depends_on_ids,
+                    target=target,
+                )
+
             known_sources = set(target.provenance.corroborating_sources)
             known_sources.add(target.provenance.source_id)
 
@@ -334,7 +386,7 @@ class MemoryEngine:
                     explanation=explanation,
                 )
 
-            # Distinct new source corroborates the claim -> boost confidence & track source
+            # Distinct equal/lower source corroborates ACTIVE claim -> boost confidence & track source
             old_conf = target.confidence
             target.confidence = self.boost_confidence(old_conf)
             target.corroboration_count += 1
@@ -351,9 +403,6 @@ class MemoryEngine:
             )
 
         # Branch D: Same context, different value -> check REJECT, MODIFY, SUPERSEDE, or CONTEST
-        incoming_weight = provenance.source_type.weight()
-        max_existing_weight = max(n.provenance.source_type.weight() for n in same_scope)
-        has_contested = any(n.status == MemoryStatus.CONTESTED for n in same_scope)
 
         # Lower-authority sources must never modify or supersede higher-authority memories
         if incoming_weight >= max_existing_weight:
@@ -735,3 +784,371 @@ class MemoryEngine:
                 )
 
         return node
+
+    @staticmethod
+    def _collect_distinct_sources(
+        existing_nodes: list[MemoryNode],
+        incoming_provenance: SourceProvenance,
+    ) -> list[str]:
+        """Collect distinct source IDs from matching nodes plus the incoming source."""
+        seen: list[str] = []
+        for node in existing_nodes:
+            for src in [node.provenance.source_id, *node.provenance.corroborating_sources]:
+                if src not in seen:
+                    seen.append(src)
+        for src in [incoming_provenance.source_id, *incoming_provenance.corroborating_sources]:
+            if src not in seen:
+                seen.append(src)
+        return seen
+
+    def _validate_chronological_order(self, event_time: datetime, nodes: list[MemoryNode]) -> None:
+        """Reject timestamps strictly earlier than an existing node's valid_from."""
+        for old_node in nodes:
+            old_valid_from = self._ensure_utc(old_node.valid_from)
+            if event_time < old_valid_from:
+                raise ValueError(
+                    f"Confirmation timestamp {event_time.isoformat()} precedes existing memory "
+                    f"{old_node.id} valid_from {old_valid_from.isoformat()}."
+                )
+
+    def _resolve_contested_by_confirmation(
+        self,
+        content: str,
+        provenance: SourceProvenance,
+        claim_entity: str,
+        claim_attr: str,
+        claim_value: str,
+        claim_scope: dict[str, str],
+        explicit_allowed_roles: Optional[list[str]],
+        event_time: datetime,
+        initial_conf: float,
+        depends_on_ids: Optional[list[str]],
+        same_scope: list[MemoryNode],
+        matching_value_nodes: list[MemoryNode],
+    ) -> IngestionResult:
+        """
+        Resolve a CONTESTED dispute when a strictly higher-authority source confirms
+        one of the disputed values:
+        - Promotes a new ACTIVE authoritative node preserving incoming provenance.
+        - Closes all CONTESTED nodes as HISTORICAL at `event_time`.
+        - Links CORROBORATES -> matching node(s) and SUPERSEDES -> losing node(s).
+        - Cascades NEEDS_REVIEW to dependents of losing disputed node(s).
+        """
+        self._validate_chronological_order(event_time, same_scope)
+        resolved_roles = self._resolve_modify_roles(explicit_allowed_roles, same_scope)
+
+        merged_sources = self._collect_distinct_sources(matching_value_nodes, provenance)
+        upgraded_prov = provenance.model_copy(update={"corroborating_sources": merged_sources})
+        max_matching_conf = max(n.confidence for n in matching_value_nodes)
+        resolved_conf = round(min(MAX_CONFIDENCE, max(initial_conf, max_matching_conf)), 4)
+
+        new_node = self._create_and_link_dependencies(
+            content=content,
+            entity=claim_entity,
+            attribute=claim_attr,
+            value=claim_value,
+            context_scope=claim_scope,
+            allowed_roles=resolved_roles,
+            valid_from=event_time,
+            status=MemoryStatus.ACTIVE,
+            confidence=resolved_conf,
+            provenance=upgraded_prov,
+            decision_reason=(
+                f"Resolved contested conflict via higher-authority confirmation "
+                f"({provenance.source_type.value}, source='{provenance.source_id}')."
+            ),
+            depends_on_ids=depends_on_ids,
+        )
+        if len(merged_sources) > 1:
+            new_node.corroboration_count = len(merged_sources)
+            self.store.update_node(new_node)
+
+        affected: list[MemoryNode] = []
+        edges_created: list[MemoryEdge] = []
+        cascade_alerts: list[str] = []
+        matching_ids = {n.id for n in matching_value_nodes}
+        loser_ids: list[str] = []
+
+        for old_node in same_scope:
+            old_node.status = MemoryStatus.HISTORICAL
+            old_node.valid_to = event_time
+
+            if old_node.id in matching_ids:
+                old_node.decision_reason = (
+                    f"Confirmed by higher-authority {new_node.id} "
+                    f"({provenance.source_type.value}) at {event_time.isoformat()}."
+                )
+                self.store.update_node(old_node)
+                affected.append(old_node)
+
+                edge = self.store.add_edge(
+                    MemoryEdge(
+                        source_node_id=new_node.id,
+                        target_node_id=old_node.id,
+                        edge_type=EdgeType.CORROBORATES,
+                        reason=(
+                            f"Higher-authority {provenance.source_type.value} confirmed "
+                            f"disputed value '{claim_value}'"
+                        ),
+                    )
+                )
+                edges_created.append(edge)
+            else:
+                loser_ids.append(old_node.id)
+                old_node.decision_reason = (
+                    f"Superseded after higher-authority confirmation {new_node.id} "
+                    f"({provenance.source_type.value}) at {event_time.isoformat()}."
+                )
+                self.store.update_node(old_node)
+                affected.append(old_node)
+
+                edge = self.store.add_edge(
+                    MemoryEdge(
+                        source_node_id=new_node.id,
+                        target_node_id=old_node.id,
+                        edge_type=EdgeType.SUPERSEDES,
+                        reason=(
+                            f"Higher-authority {provenance.source_type.value} confirmed "
+                            f"'{claim_value}' and superseded '{old_node.value}'"
+                        ),
+                    )
+                )
+                edges_created.append(edge)
+
+                cascaded_nodes, alerts = self._cascade_dependents(old_node, new_node)
+                affected.extend(cascaded_nodes)
+                cascade_alerts.extend(alerts)
+
+        self.store.log_audit(
+            "RESOLVE_CONTESTED_BY_AUTHORITY",
+            new_node.id,
+            f"Source '{provenance.source_id}' ({provenance.source_type.value}) confirmed "
+            f"value='{claim_value}', closing losers={loser_ids}.",
+        )
+
+        return IngestionResult(
+            action=ResolutionAction.SUPERSEDE,
+            primary_node=new_node,
+            affected_nodes=affected,
+            edges_created=edges_created,
+            cascade_alerts=cascade_alerts,
+            explanation=new_node.decision_reason or "",
+        )
+
+    def _handle_contested_same_value_non_higher(
+        self,
+        content: str,
+        provenance: SourceProvenance,
+        claim_entity: str,
+        claim_attr: str,
+        claim_value: str,
+        claim_scope: dict[str, str],
+        roles: list[str],
+        event_time: datetime,
+        initial_conf: float,
+        depends_on_ids: Optional[list[str]],
+        same_scope: list[MemoryNode],
+        matching_value_nodes: list[MemoryNode],
+        incoming_weight: float,
+        max_existing_weight: float,
+    ) -> IngestionResult:
+        """
+        Preserve existing CONTESTED nodes' status, decision_reason, and confidence
+        when an equal- or lower-authority source repeats one of the disputed values.
+        """
+        if incoming_weight < max_existing_weight:
+            rejected_node = self._create_and_link_dependencies(
+                content=content,
+                entity=claim_entity,
+                attribute=claim_attr,
+                value=claim_value,
+                context_scope=claim_scope,
+                allowed_roles=roles,
+                valid_from=event_time,
+                status=MemoryStatus.REJECTED,
+                confidence=initial_conf,
+                provenance=provenance,
+                decision_reason=(
+                    f"Rejected: source authority ({incoming_weight:.2f}) is lower than "
+                    f"existing contested memory authority ({max_existing_weight:.2f})."
+                ),
+                depends_on_ids=depends_on_ids,
+            )
+            edges_rejected: list[MemoryEdge] = []
+            for existing in same_scope:
+                if self._normalize(existing.value) != self._normalize(claim_value):
+                    edge = self.store.add_edge(
+                        MemoryEdge(
+                            source_node_id=rejected_node.id,
+                            target_node_id=existing.id,
+                            edge_type=EdgeType.CONTRADICTS,
+                            reason=(
+                                f"Lower-authority claim '{claim_value}' rejected against "
+                                f"contested '{existing.value}'"
+                            ),
+                        )
+                    )
+                    edges_rejected.append(edge)
+
+            return IngestionResult(
+                action=ResolutionAction.REJECT,
+                primary_node=rejected_node,
+                affected_nodes=same_scope,
+                edges_created=edges_rejected,
+                explanation=rejected_node.decision_reason or "",
+            )
+
+        # Equal-authority repetition: never resolve, never inflate existing node's confidence
+        target = matching_value_nodes[0]
+        known_sources = set(target.provenance.corroborating_sources)
+        known_sources.add(target.provenance.source_id)
+
+        if provenance.source_id in known_sources:
+            explanation = (
+                f"Duplicate claim from '{provenance.source_id}' on CONTESTED memory {target.id}; "
+                f"dispute and confidence ({target.confidence:.4f}) preserved."
+            )
+            self.store.log_audit("CONTEST_DUPLICATE_IGNORED", target.id, explanation)
+            return IngestionResult(
+                action=ResolutionAction.CONTEST,
+                primary_node=target,
+                affected_nodes=[n for n in same_scope if n.id != target.id],
+                explanation=explanation,
+            )
+
+        contested_new = self._create_and_link_dependencies(
+            content=content,
+            entity=claim_entity,
+            attribute=claim_attr,
+            value=claim_value,
+            context_scope=claim_scope,
+            allowed_roles=roles,
+            valid_from=event_time,
+            status=MemoryStatus.CONTESTED,
+            confidence=initial_conf,
+            provenance=provenance,
+            decision_reason=(
+                f"Quarantined as CONTESTED: matches disputed claim '{claim_value}' "
+                f"while equal-authority conflict remains unresolved."
+            ),
+            depends_on_ids=depends_on_ids,
+        )
+        edges_contested: list[MemoryEdge] = []
+        for existing in same_scope:
+            if self._normalize(existing.value) == self._normalize(claim_value):
+                edge = self.store.add_edge(
+                    MemoryEdge(
+                        source_node_id=contested_new.id,
+                        target_node_id=existing.id,
+                        edge_type=EdgeType.CORROBORATES,
+                        reason=f"Additional equal-authority claim matching contested '{claim_value}'",
+                    )
+                )
+            else:
+                edge = self.store.add_edge(
+                    MemoryEdge(
+                        source_node_id=contested_new.id,
+                        target_node_id=existing.id,
+                        edge_type=EdgeType.CONTRADICTS,
+                        reason=(
+                            f"Equal-authority conflict ({provenance.source_type.value}): "
+                            f"'{existing.value}' vs '{claim_value}'"
+                        ),
+                    )
+                )
+            edges_contested.append(edge)
+
+        return IngestionResult(
+            action=ResolutionAction.CONTEST,
+            primary_node=contested_new,
+            affected_nodes=same_scope,
+            edges_created=edges_contested,
+            explanation=(
+                f"Claim '{claim_value}' remains CONTESTED; equal-authority source "
+                f"cannot resolve an active dispute."
+            ),
+        )
+
+    def _upgrade_active_by_confirmation(
+        self,
+        content: str,
+        provenance: SourceProvenance,
+        claim_entity: str,
+        claim_attr: str,
+        claim_value: str,
+        claim_scope: dict[str, str],
+        explicit_allowed_roles: Optional[list[str]],
+        event_time: datetime,
+        initial_conf: float,
+        depends_on_ids: Optional[list[str]],
+        target: MemoryNode,
+    ) -> IngestionResult:
+        """
+        When a strictly higher-authority source confirms an existing ACTIVE/NEEDS_REVIEW
+        claim with the same value, promote a new ACTIVE node carrying authoritative
+        provenance and verification while preserving the prior node as HISTORICAL.
+        """
+        self._validate_chronological_order(event_time, [target])
+        resolved_roles = self._resolve_modify_roles(explicit_allowed_roles, [target])
+
+        known_sources = set(target.provenance.corroborating_sources)
+        known_sources.add(target.provenance.source_id)
+        merged_sources = self._collect_distinct_sources([target], provenance)
+        upgraded_prov = provenance.model_copy(update={"corroborating_sources": merged_sources})
+
+        base_conf = (
+            target.confidence
+            if provenance.source_id in known_sources
+            else self.boost_confidence(target.confidence)
+        )
+        upgraded_conf = round(min(MAX_CONFIDENCE, max(initial_conf, base_conf)), 4)
+
+        new_node = self._create_and_link_dependencies(
+            content=content,
+            entity=claim_entity,
+            attribute=claim_attr,
+            value=claim_value,
+            context_scope=claim_scope,
+            allowed_roles=resolved_roles,
+            valid_from=event_time,
+            status=MemoryStatus.ACTIVE,
+            confidence=upgraded_conf,
+            provenance=upgraded_prov,
+            decision_reason=(
+                f"Upgraded provenance to higher-authority source '{provenance.source_id}' "
+                f"({provenance.source_type.value}, verified={provenance.verified}); "
+                f"confidence {target.confidence:.4f} -> {upgraded_conf:.4f}."
+            ),
+            depends_on_ids=depends_on_ids,
+        )
+        if len(merged_sources) > 1:
+            new_node.corroboration_count = len(merged_sources)
+            self.store.update_node(new_node)
+
+        target.status = MemoryStatus.HISTORICAL
+        target.valid_to = event_time
+        target.decision_reason = (
+            f"Confirmed and upgraded by higher-authority {new_node.id} "
+            f"({provenance.source_type.value}) at {event_time.isoformat()}."
+        )
+        self.store.update_node(target)
+
+        edge = self.store.add_edge(
+            MemoryEdge(
+                source_node_id=new_node.id,
+                target_node_id=target.id,
+                edge_type=EdgeType.CORROBORATES,
+                reason=(
+                    f"Higher-authority {provenance.source_type.value} confirmed "
+                    f"existing value '{claim_value}'"
+                ),
+            )
+        )
+
+        return IngestionResult(
+            action=ResolutionAction.MERGE,
+            primary_node=new_node,
+            affected_nodes=[target],
+            edges_created=[edge],
+            explanation=new_node.decision_reason or "",
+        )
