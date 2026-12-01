@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import deque
 from datetime import datetime, timezone
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from typing import Optional
@@ -43,6 +44,9 @@ def _from_iso(value: Optional[str]) -> Optional[datetime]:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+_EDGE_AUDIT_RE = re.compile(r"^(\S+) -\[[^\]]+\]-> (\S+):")
 
 
 class MemoryGraphStore:
@@ -207,7 +211,11 @@ class MemoryGraphStore:
             ),
         )
         self._commit_if_needed()
-        self.log_audit("ADD_NODE", node.id, f"Added {node.entity}.{node.attribute}={node.value} ({node.status.value})")
+        if "all" in node.allowed_roles:
+            audit_detail = f"Added {node.entity}.{node.attribute}={node.value} ({node.status.value})"
+        else:
+            audit_detail = f"Added [REDACTED] restricted node ({node.status.value})"
+        self.log_audit("ADD_NODE", node.id, audit_detail)
         return node
 
     def update_node(self, node: MemoryNode) -> MemoryNode:
@@ -252,7 +260,11 @@ class MemoryGraphStore:
             ),
         )
         self._commit_if_needed()
-        self.log_audit("UPDATE_NODE", node.id, f"Updated status={node.status.value}, valid_to={_to_iso(node.valid_to)}")
+        if "all" in node.allowed_roles:
+            audit_detail = f"Updated status={node.status.value}, valid_to={_to_iso(node.valid_to)}"
+        else:
+            audit_detail = f"Updated [REDACTED] restricted node (status={node.status.value})"
+        self.log_audit("UPDATE_NODE", node.id, audit_detail)
         return node
 
     def get_node(self, node_id: str) -> Optional[MemoryNode]:
@@ -313,22 +325,51 @@ class MemoryGraphStore:
             ),
         )
         self._commit_if_needed()
-        self.log_audit(
-            "ADD_EDGE",
-            edge.source_node_id,
-            f"{edge.source_node_id} -[{edge.edge_type.value}]-> {edge.target_node_id}: {edge.reason}",
+        src = self.get_node(edge.source_node_id)
+        tgt = self.get_node(edge.target_node_id)
+        is_public_edge = (
+            src is not None
+            and tgt is not None
+            and "all" in src.allowed_roles
+            and "all" in tgt.allowed_roles
         )
+        if is_public_edge:
+            audit_detail = f"{edge.source_node_id} -[{edge.edge_type.value}]-> {edge.target_node_id}: {edge.reason}"
+        else:
+            audit_detail = f"[REDACTED] -[{edge.edge_type.value}]-> [REDACTED]: [REDACTED - restricted edge]"
+        self.log_audit("ADD_EDGE", edge.source_node_id, audit_detail)
         return edge
 
-    def get_all_edges(self) -> list[MemoryEdge]:
-        """Return every edge in the memory graph."""
+    def _edge_is_accessible(self, edge: MemoryEdge, caller_role: str) -> bool:
+        """Return True iff `caller_role` is allowed to access both endpoints of `edge`."""
+        if caller_role == "admin":
+            return True
+        src = self.get_node(edge.source_node_id)
+        tgt = self.get_node(edge.target_node_id)
+        return (
+            src is not None
+            and tgt is not None
+            and src.is_accessible_to(caller_role)
+            and tgt.is_accessible_to(caller_role)
+        )
+
+    def get_all_edges(self, caller_role: str = "all") -> list[MemoryEdge]:
+        """Return edges in the memory graph whose endpoints are accessible to `caller_role`."""
         rows = self._conn.execute(
             "SELECT * FROM memory_edges ORDER BY created_at ASC"
         ).fetchall()
-        return [self._row_to_edge(r) for r in rows]
+        edges = [self._row_to_edge(r) for r in rows]
+        if caller_role == "admin":
+            return edges
+        return [e for e in edges if self._edge_is_accessible(e, caller_role)]
 
-    def get_edges_for_node(self, node_id: str) -> list[MemoryEdge]:
-        """Return all incoming and outgoing edges connected to `node_id`."""
+    def get_edges_for_node(self, node_id: str, caller_role: str = "all") -> list[MemoryEdge]:
+        """Return incoming/outgoing edges for `node_id` if both endpoints are accessible."""
+        if caller_role != "admin":
+            target_node = self.get_node(node_id)
+            if target_node is None or not target_node.is_accessible_to(caller_role):
+                return []
+
         rows = self._conn.execute(
             """
             SELECT * FROM memory_edges
@@ -337,7 +378,10 @@ class MemoryGraphStore:
             """,
             (node_id, node_id),
         ).fetchall()
-        return [self._row_to_edge(r) for r in rows]
+        edges = [self._row_to_edge(r) for r in rows]
+        if caller_role == "admin":
+            return edges
+        return [e for e in edges if self._edge_is_accessible(e, caller_role)]
 
     def get_dependents(self, upstream_node_id: str) -> list[MemoryNode]:
         """
@@ -373,28 +417,35 @@ class MemoryGraphStore:
 
         return dependents
 
-    def to_networkx(self):
+    def to_networkx(self, caller_role: str = "all"):
         """
-        Export the current graph as a NetworkX DiGraph (if networkx is installed).
-        Helpful for graph analytics and visualization exports.
+        Export the RBAC-filtered graph as a NetworkX DiGraph (if networkx is installed).
+        Only nodes accessible to `caller_role` and edges whose BOTH endpoints are
+        present and accessible are included.
         """
         import networkx as nx  # Local import so core store works even without networkx
 
         graph = nx.DiGraph()
-        for node in self.get_all_nodes():
+        accessible_nodes = [
+            node for node in self.get_all_nodes() if node.is_accessible_to(caller_role)
+        ]
+        accessible_ids = {node.id for node in accessible_nodes}
+
+        for node in accessible_nodes:
             graph.add_node(
                 node.id,
                 label=f"{node.entity}.{node.attribute}={node.value}",
                 status=node.status.value,
                 confidence=node.confidence,
             )
-        for edge in self.get_all_edges():
-            graph.add_edge(
-                edge.source_node_id,
-                edge.target_node_id,
-                edge_type=edge.edge_type.value,
-                reason=edge.reason,
-            )
+        for edge in self.get_all_edges(caller_role=caller_role):
+            if edge.source_node_id in accessible_ids and edge.target_node_id in accessible_ids:
+                graph.add_edge(
+                    edge.source_node_id,
+                    edge.target_node_id,
+                    edge_type=edge.edge_type.value,
+                    reason=edge.reason,
+                )
         return graph
 
     # ------------------------------------------------------------------
@@ -456,18 +507,68 @@ class MemoryGraphStore:
         )
         self._commit_if_needed()
 
-    def get_audit_log(self, limit: int = 100) -> list[dict]:
-        """Fetch recent audit entries newest-first."""
-        rows = self._conn.execute(
-            "SELECT timestamp, action, node_id, detail FROM audit_log ORDER BY id DESC LIMIT ?",
-            (limit,),
-        ).fetchall()
-        return [dict(r) for r in rows]
+    def _audit_row_is_accessible(self, row: sqlite3.Row, caller_role: str) -> bool:
+        """Check whether `caller_role` is authorized to view an audit_log entry."""
+        if caller_role == "admin":
+            return True
+
+        action = row["action"]
+        node_id = row["node_id"]
+        detail = row["detail"]
+
+        if action == "ADD_EDGE":
+            # Cross-node / restricted edge entries are hidden from non-admin users
+            # unless both endpoints can be safely verified as accessible.
+            if "[REDACTED]" in detail:
+                return False
+            match = _EDGE_AUDIT_RE.match(detail)
+            if not match:
+                return False
+            src = self.get_node(match.group(1))
+            tgt = self.get_node(match.group(2))
+            return (
+                src is not None
+                and tgt is not None
+                and src.is_accessible_to(caller_role)
+                and tgt.is_accessible_to(caller_role)
+            )
+
+        if node_id is None:
+            return "[REDACTED]" not in detail
+
+        node = self.get_node(node_id)
+        return node is not None and node.is_accessible_to(caller_role)
+
+    def get_audit_log(self, limit: int = 100, caller_role: str = "all") -> list[dict]:
+        """
+        Fetch recent audit entries newest-first, enforcing RBAC BEFORE applying `limit`.
+        Admins see all entries; non-admin callers only see accessible entries.
+        """
+        if limit <= 0:
+            return []
+
+        if caller_role == "admin":
+            rows = self._conn.execute(
+                "SELECT timestamp, action, node_id, detail FROM audit_log ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+        cursor = self._conn.execute(
+            "SELECT timestamp, action, node_id, detail FROM audit_log ORDER BY id DESC"
+        )
+        results: list[dict] = []
+        for row in cursor:
+            if self._audit_row_is_accessible(row, caller_role):
+                results.append(dict(row))
+                if len(results) >= limit:
+                    break
+        return results
 
     def stats(self) -> dict:
         """Return a summary of node statuses and edge counts."""
         nodes = self.get_all_nodes()
-        edges = self.get_all_edges()
+        edges = self.get_all_edges(caller_role="admin")
         by_status: dict[str, int] = {status.value: 0 for status in MemoryStatus}
         for node in nodes:
             by_status[node.status.value] = by_status.get(node.status.value, 0) + 1

@@ -379,7 +379,14 @@ class MemoryEngine:
                     f"Duplicate claim from the same source '{provenance.source_id}'; "
                     f"confidence kept at {target.confidence:.4f}."
                 )
-                self.store.log_audit("DEDUP_SAME_SOURCE", target.id, explanation)
+                if "all" in target.allowed_roles:
+                    audit_detail = explanation
+                else:
+                    audit_detail = (
+                        f"Duplicate claim on [REDACTED] restricted memory; "
+                        f"confidence kept at {target.confidence:.4f}."
+                    )
+                self.store.log_audit("DEDUP_SAME_SOURCE", target.id, audit_detail)
                 return IngestionResult(
                     action=ResolutionAction.MERGE,
                     primary_node=target,
@@ -704,15 +711,38 @@ class MemoryEngine:
                 self._cascade_dependents(loser, winner)
 
             # 6. Record clear resolution audit entry inside the same atomic transaction
-            loser_ids = ", ".join(loser.id for loser in losers)
-            self.store.log_audit(
-                "RESOLVE_CONTESTED",
-                winner.id,
-                f"Reviewer '{reviewer_id}' (role='{reviewer_role}') resolved contested memory: "
-                f"winner={winner.id}, losers=[{loser_ids}]",
-            )
+            involved_nodes = (winner, *losers)
+            all_public = all("all" in n.allowed_roles for n in involved_nodes)
+            if all_public:
+                loser_ids = ", ".join(loser.id for loser in losers)
+                audit_detail = (
+                    f"Reviewer '{reviewer_id}' (role='{reviewer_role}') resolved contested memory: "
+                    f"winner={winner.id}, losers=[{loser_ids}]"
+                )
+                audit_node_id = winner.id
+            else:
+                audit_node_id = self._multi_node_audit_node_id(involved_nodes)
+                audit_detail = (
+                    f"Reviewer '{reviewer_id}' (role='{reviewer_role}') resolved [REDACTED] restricted contested memory."
+                )
+            self.store.log_audit("RESOLVE_CONTESTED", audit_node_id, audit_detail)
 
         return winner
+
+    @staticmethod
+    def _multi_node_audit_node_id(nodes: tuple[MemoryNode, ...]) -> Optional[str]:
+        """
+        Return a representative node_id for a restricted multi-node audit event only if
+        all involved nodes share identical normalized allowed_roles; otherwise return None
+        so mixed-permission events remain hidden from all non-admin callers.
+        """
+        role_sets = {
+            frozenset({"all"}) if "all" in n.allowed_roles else frozenset(n.allowed_roles)
+            for n in nodes
+        }
+        if len(role_sets) == 1 and nodes:
+            return nodes[0].id
+        return None
 
     def _cascade_dependents(
         self,
@@ -920,12 +950,21 @@ class MemoryEngine:
                 affected.extend(cascaded_nodes)
                 cascade_alerts.extend(alerts)
 
-        self.store.log_audit(
-            "RESOLVE_CONTESTED_BY_AUTHORITY",
-            new_node.id,
-            f"Source '{provenance.source_id}' ({provenance.source_type.value}) confirmed "
-            f"value='{claim_value}', closing losers={loser_ids}.",
-        )
+        involved_nodes = (new_node, *same_scope)
+        all_public = all("all" in n.allowed_roles for n in involved_nodes)
+        if all_public:
+            audit_detail = (
+                f"Source '{provenance.source_id}' ({provenance.source_type.value}) confirmed "
+                f"value='{claim_value}', closing losers={loser_ids}."
+            )
+            audit_node_id = new_node.id
+        else:
+            audit_node_id = self._multi_node_audit_node_id(involved_nodes)
+            audit_detail = (
+                f"Source '{provenance.source_id}' ({provenance.source_type.value}) resolved "
+                f"[REDACTED] restricted contested memory."
+            )
+        self.store.log_audit("RESOLVE_CONTESTED_BY_AUTHORITY", audit_node_id, audit_detail)
 
         return IngestionResult(
             action=ResolutionAction.SUPERSEDE,
@@ -1009,7 +1048,14 @@ class MemoryEngine:
                 f"Duplicate claim from '{provenance.source_id}' on CONTESTED memory {target.id}; "
                 f"dispute and confidence ({target.confidence:.4f}) preserved."
             )
-            self.store.log_audit("CONTEST_DUPLICATE_IGNORED", target.id, explanation)
+            if "all" in target.allowed_roles:
+                audit_detail = explanation
+            else:
+                audit_detail = (
+                    f"Duplicate claim on [REDACTED] restricted CONTESTED memory; "
+                    f"dispute and confidence ({target.confidence:.4f}) preserved."
+                )
+            self.store.log_audit("CONTEST_DUPLICATE_IGNORED", target.id, audit_detail)
             return IngestionResult(
                 action=ResolutionAction.CONTEST,
                 primary_node=target,
