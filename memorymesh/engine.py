@@ -14,7 +14,8 @@ whenever new information arrives:
 from __future__ import annotations
 
 from contextlib import nullcontext
-from datetime import datetime
+from datetime import datetime, timezone
+import re
 from typing import Optional
 
 from memorymesh.llm_adapter import LLMAdapter
@@ -32,6 +33,11 @@ from memorymesh.store import MemoryGraphStore
 
 MAX_CONFIDENCE = 0.99
 CORROBORATION_RATE = 0.08
+_VERSION_RE = re.compile(r"^v?\d+(?:\.\d+)*$")
+_NEGATION_RE = re.compile(
+    r"\b(?:not|no longer|deprecated|invalid|instead|replaced|removed|cancelled|canceled)\b"
+)
+_MODIFY_PUNCTUATION = (",", ";", ":", "(")
 
 ALLOWED_RESOLVER_ROLES = frozenset({
       "admin",
@@ -66,6 +72,66 @@ class MemoryEngine:
     def _normalize(text: str) -> str:
         """Normalize strings for clean value comparisons."""
         return text.strip().lower()
+
+    @staticmethod
+    def _ensure_utc(dt: datetime) -> datetime:
+        """Normalize naive or offset datetimes to timezone-aware UTC."""
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+
+    @classmethod
+    def _is_conservative_refinement(cls, old_value: str, new_value: str) -> bool:
+        """
+        Return True only for unambiguous, non-contradictory value refinements:
+        1. Dotted version specificity (e.g. '3.12' -> '3.12.4', never '3.1' -> '3.10').
+        2. Punctuation-delimited additive clauses (e.g. '123 Main St' -> '123 Main St, Apt 4B').
+        Ambiguous space-separated extensions (e.g. 'Gold' -> 'Gold Plus') return False
+        and require explicit `is_modification=True`.
+        """
+        old_norm = cls._normalize(old_value)
+        new_norm = cls._normalize(new_value)
+        if not old_norm or not new_norm or old_norm == new_norm:
+            return False
+
+        # Pattern 1: Semantic/dotted version narrowing (e.g. 3.12 -> 3.12.4)
+        if _VERSION_RE.match(old_norm) and _VERSION_RE.match(new_norm):
+            return new_norm.startswith(f"{old_norm}.")
+
+        # Pattern 2: Punctuation-delimited clause refinement (e.g. "123 Main St, Apt 4B")
+        if not new_norm.startswith(old_norm):
+            return False
+
+        raw_suffix = new_norm[len(old_norm) :]
+        stripped_suffix = raw_suffix.lstrip()
+        if not stripped_suffix or stripped_suffix[0] not in _MODIFY_PUNCTUATION:
+            return False
+
+        detail_text = stripped_suffix.lstrip(" ,;:()").strip()
+        if not detail_text or _NEGATION_RE.search(raw_suffix):
+            return False
+
+        return True
+
+    @staticmethod
+    def _resolve_modify_roles(
+        explicit_roles: Optional[list[str]],
+        existing_nodes: list[MemoryNode],
+    ) -> list[str]:
+        """
+        Preserve existing RBAC restrictions when `allowed_roles` is omitted (`None`).
+        If any existing node is restricted, never widen access to ['all'].
+        """
+        if explicit_roles is not None:
+            return explicit_roles
+
+        restricted_nodes = [n for n in existing_nodes if "all" not in n.allowed_roles]
+        if not restricted_nodes:
+            return ["all"]
+
+        # Preserve order from the first restricted node while intersecting allowed roles
+        common_roles = set.intersection(*(set(n.allowed_roles) for n in restricted_nodes))
+        return [r for r in restricted_nodes[0].allowed_roles if r in common_roles]
 
     def add_dependency(self, child_node_id: str, parent_node_id: str, reason: str) -> MemoryEdge:
         """Link `child_node_id` --[DEPENDS_ON]--> `parent_node_id` for cascade tracking."""
@@ -113,12 +179,13 @@ class MemoryEngine:
         allowed_roles: Optional[list[str]] = None,
         valid_from: Optional[datetime] = None,
         depends_on_ids: Optional[list[str]] = None,
+        is_modification: bool = False,
     ) -> IngestionResult:
         """
         Ingest a new memory statement and resolve any duplicates, context splits,
-        or contradictions against the current MemoryGraphStore.
+        modifications, or contradictions against the current MemoryGraphStore.
         """
-        event_time = valid_from or utc_now()
+        event_time = self._ensure_utc(valid_from) if valid_from is not None else utc_now()
 
         # 1. Extract structured claim (entity, attribute, value, context_scope)
         extracted = self.llm.extract_claim(content)
@@ -126,7 +193,8 @@ class MemoryEngine:
         claim_attr = attribute or extracted["attribute"]
         claim_value = value or extracted["value"]
         claim_scope = context_scope if context_scope is not None else extracted.get("context_scope", {})
-        roles = allowed_roles or ["all"]
+        explicit_allowed_roles = allowed_roles if allowed_roles else None
+        roles = explicit_allowed_roles or ["all"]
 
         # Seed corroborating_sources with the originating source_id so self-repeats are ignored
         if provenance.source_id not in provenance.corroborating_sources:
@@ -152,9 +220,11 @@ class MemoryEngine:
                 claim_value=claim_value,
                 claim_scope=claim_scope,
                 roles=roles,
+                explicit_allowed_roles=explicit_allowed_roles,
                 event_time=event_time,
                 initial_conf=initial_conf,
                 depends_on_ids=depends_on_ids,
+                is_modification=is_modification,
             )
 
     def _ingest_within_transaction(
@@ -166,9 +236,11 @@ class MemoryEngine:
         claim_value: str,
         claim_scope: dict[str, str],
         roles: list[str],
+        explicit_allowed_roles: Optional[list[str]],
         event_time: datetime,
         initial_conf: float,
         depends_on_ids: Optional[list[str]],
+        is_modification: bool,
     ) -> IngestionResult:
         """Execute conflict detection and all graph writes inside one atomic transaction."""
         # 2. Find existing active, contested, or needs_review candidates for (entity, attribute)
@@ -278,9 +350,86 @@ class MemoryEngine:
                 explanation=target.decision_reason,
             )
 
-        # Branch D: Conflicting value in the same context! Compare SourceAuthority weights.
+        # Branch D: Same context, different value -> check REJECT, MODIFY, SUPERSEDE, or CONTEST
         incoming_weight = provenance.source_type.weight()
         max_existing_weight = max(n.provenance.source_type.weight() for n in same_scope)
+        has_contested = any(n.status == MemoryStatus.CONTESTED for n in same_scope)
+
+        # Lower-authority sources must never modify or supersede higher-authority memories
+        if incoming_weight >= max_existing_weight:
+            auto_refinement = (
+                not has_contested
+                and any(self._is_conservative_refinement(n.value, claim_value) for n in same_scope)
+            )
+            if is_modification and has_contested:
+                raise ValueError(
+                    "Cannot modify contested memories; resolve the conflict first."
+                )
+
+            if not has_contested and (is_modification or auto_refinement):
+                for old_node in same_scope:
+                    old_valid_from = self._ensure_utc(old_node.valid_from)
+                    if event_time < old_valid_from:
+                        raise ValueError(
+                            f"Modification timestamp {event_time.isoformat()} precedes existing memory "
+                            f"{old_node.id} valid_from {old_valid_from.isoformat()}."
+                        )
+
+                modify_roles = self._resolve_modify_roles(explicit_allowed_roles, same_scope)
+                new_node = self._create_and_link_dependencies(
+                    content=content,
+                    entity=claim_entity,
+                    attribute=claim_attr,
+                    value=claim_value,
+                    context_scope=claim_scope,
+                    allowed_roles=modify_roles,
+                    valid_from=event_time,
+                    status=MemoryStatus.ACTIVE,
+                    confidence=initial_conf,
+                    provenance=provenance,
+                    decision_reason=(
+                        f"Modified {len(same_scope)} existing memory(ies) with refined value '{claim_value}'."
+                    ),
+                    depends_on_ids=depends_on_ids,
+                )
+
+                affected_mod: list[MemoryNode] = []
+                edges_mod: list[MemoryEdge] = []
+                alerts_mod: list[str] = []
+
+                for old_node in same_scope:
+                    old_node.status = MemoryStatus.HISTORICAL
+                    old_node.valid_to = event_time
+                    old_node.decision_reason = (
+                        f"Modified by {new_node.id} ({provenance.source_type.value}) at {event_time.isoformat()}."
+                    )
+                    self.store.update_node(old_node)
+                    affected_mod.append(old_node)
+
+                    edge = self.store.add_edge(
+                        MemoryEdge(
+                            source_node_id=new_node.id,
+                            target_node_id=old_node.id,
+                            edge_type=EdgeType.MODIFIES,
+                            reason=f"Refined '{old_node.value}' -> '{claim_value}'",
+                        )
+                    )
+                    edges_mod.append(edge)
+
+                    cascaded_nodes, alerts = self._cascade_dependents(
+                        old_node, new_node, change_verb="modified"
+                    )
+                    affected_mod.extend(cascaded_nodes)
+                    alerts_mod.extend(alerts)
+
+                return IngestionResult(
+                    action=ResolutionAction.MODIFY,
+                    primary_node=new_node,
+                    affected_nodes=affected_mod,
+                    edges_created=edges_mod,
+                    cascade_alerts=alerts_mod,
+                    explanation=new_node.decision_reason or "",
+                )
 
         # D1: Incoming source has STRICTLY HIGHER authority -> SUPERSEDE existing memories
         if incoming_weight > max_existing_weight:
@@ -519,10 +668,11 @@ class MemoryEngine:
         self,
         superseded_node: MemoryNode,
         replacement_node: MemoryNode,
+        change_verb: str = "superseded",
     ) -> tuple[list[MemoryNode], list[str]]:
         """
         Flag active downstream memories that depend on `superseded_node` as NEEDS_REVIEW.
-        Shared by both automatic SUPERSEDE ingestion and manual resolve_contested().
+        Shared by automatic SUPERSEDE/MODIFY ingestion and manual resolve_contested().
         """
         flagged_nodes: list[MemoryNode] = []
         cascade_alerts: list[str] = []
@@ -535,7 +685,7 @@ class MemoryEngine:
                 dep.decision_reason = (
                     f"Upstream memory {superseded_node.id} "
                     f"({superseded_node.entity}.{superseded_node.attribute}) "
-                    f"was superseded by {replacement_node.id}."
+                    f"was {change_verb} by {replacement_node.id}."
                 )
                 self.store.update_node(dep)
                 flagged_nodes.append(dep)
