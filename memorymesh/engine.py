@@ -1,0 +1,551 @@
+"""
+Conflict Resolution, Confidence & Dependency Cascade Engine for MemoryMesh.
+
+This module sits on top of MemoryGraphStore and decides *what should happen*
+whenever new information arrives:
+- ADD_NEW: No existing active/contested memory for (entity, attribute).
+- COEXIST: Same (entity, attribute), but different context_scope (e.g. staging vs prod).
+- MERGE: Same value & context -> deduplicate and boost confidence ONLY for distinct sources.
+- SUPERSEDE: Conflicting value from a strictly higher-authority source -> replace & cascade.
+- REJECT: Conflicting value from a strictly lower-authority source -> reject & preserve truth.
+- CONTEST: Conflicting value from an equal-authority source -> quarantine BOTH as CONTESTED.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Optional
+
+from memorymesh.llm_adapter import LLMAdapter
+from memorymesh.models import (
+    EdgeType,
+    IngestionResult,
+    MemoryEdge,
+    MemoryNode,
+    MemoryStatus,
+    ResolutionAction,
+    SourceProvenance,
+    utc_now,
+)
+from memorymesh.store import MemoryGraphStore
+
+MAX_CONFIDENCE = 0.99
+CORROBORATION_RATE = 0.08
+
+ALLOWED_RESOLVER_ROLES = frozenset({
+      "admin",
+      "compliance_auditor",
+      "reviewer"
+})
+
+class MemoryEngine:
+    """Orchestrates conflict-aware ingestion, confidence updates, and dependency cascades."""
+
+    def __init__(
+        self,
+        store: MemoryGraphStore,
+        llm_adapter: Optional[LLMAdapter] = None,
+        authorized_reviewers: Optional[dict[str, str]] = None,
+    ) -> None:
+        self.store = store
+        self.llm = llm_adapter or LLMAdapter()
+        self.authorized_reviewers = dict(authorized_reviewers or {})
+        self.allowed_resolver_roles = ALLOWED_RESOLVER_ROLES
+
+    @staticmethod
+    def boost_confidence(current_confidence: float) -> float:
+        """
+        Apply diminishing-returns confidence formula:
+            new_conf = old_conf + 0.08 * (1.0 - old_conf), capped at 0.99
+        """
+        updated = current_confidence + CORROBORATION_RATE * (1.0 - current_confidence)
+        return round(min(MAX_CONFIDENCE, updated), 4)
+
+    @staticmethod
+    def _normalize(text: str) -> str:
+        """Normalize strings for clean value comparisons."""
+        return text.strip().lower()
+
+    def add_dependency(self, child_node_id: str, parent_node_id: str, reason: str) -> MemoryEdge:
+        """Link `child_node_id` --[DEPENDS_ON]--> `parent_node_id` for cascade tracking."""
+        edge = MemoryEdge(
+            source_node_id=child_node_id,
+            target_node_id=parent_node_id,
+            edge_type=EdgeType.DEPENDS_ON,
+            reason=reason,
+        )
+        return self.store.add_edge(edge)
+
+    def _authorize_reviewer(self, reviewer_id: str) -> str:
+        """Verify reviewer identity and resolver permissions."""
+
+        role = self.authorized_reviewers.get(reviewer_id)
+
+        if role is None:
+            self.store.log_audit(
+                "UNAUTHORIZED_RESOLVE",
+                None,
+                f"Rejected attempt by unknown reviewer '{reviewer_id}'.",
+            )
+            raise PermissionError(f"Unknown reviewer '{reviewer_id}'.")
+
+        if role not in self.allowed_resolver_roles:
+            self.store.log_audit(
+                "FORBIDDEN_RESOLVE",
+                None,
+                f"Rejected attempt by '{reviewer_id}' with role '{role}'.",
+            )
+            raise PermissionError(
+                f"Reviewer '{reviewer_id}' is not authorized to resolve memories."
+            )
+
+        return role
+
+    def ingest(
+        self,
+        content: str,
+        provenance: SourceProvenance,
+        entity: Optional[str] = None,
+        attribute: Optional[str] = None,
+        value: Optional[str] = None,
+        context_scope: Optional[dict[str, str]] = None,
+        allowed_roles: Optional[list[str]] = None,
+        valid_from: Optional[datetime] = None,
+        depends_on_ids: Optional[list[str]] = None,
+    ) -> IngestionResult:
+        """
+        Ingest a new memory statement and resolve any duplicates, context splits,
+        or contradictions against the current MemoryGraphStore.
+        """
+        event_time = valid_from or utc_now()
+
+        # 1. Extract structured claim (entity, attribute, value, context_scope)
+        extracted = self.llm.extract_claim(content)
+        claim_entity = entity or extracted["entity"]
+        claim_attr = attribute or extracted["attribute"]
+        claim_value = value or extracted["value"]
+        claim_scope = context_scope if context_scope is not None else extracted.get("context_scope", {})
+        roles = allowed_roles or ["all"]
+
+        # Seed corroborating_sources with the originating source_id so self-repeats are ignored
+        if provenance.source_id not in provenance.corroborating_sources:
+            provenance = provenance.model_copy(
+                update={"corroborating_sources": [*provenance.corroborating_sources, provenance.source_id]}
+            )
+
+        initial_conf = round(min(MAX_CONFIDENCE, provenance.source_type.weight()), 4)
+
+        # 2. Find existing active, contested, or needs_review candidates for (entity, attribute)
+        all_candidates = self.store.find_by_entity_attribute(claim_entity, claim_attr)
+        candidates = [
+            node
+            for node in all_candidates
+            if node.status in (MemoryStatus.ACTIVE, MemoryStatus.CONTESTED, MemoryStatus.NEEDS_REVIEW)
+        ]
+
+        # Branch A: Brand-new memory (no active/contested candidates exist)
+        if not candidates:
+            new_node = self._create_and_link_dependencies(
+                content=content,
+                entity=claim_entity,
+                attribute=claim_attr,
+                value=claim_value,
+                context_scope=claim_scope,
+                allowed_roles=roles,
+                valid_from=event_time,
+                status=MemoryStatus.ACTIVE,
+                confidence=initial_conf,
+                provenance=provenance,
+                decision_reason="Added as new active memory (no prior competing claim).",
+                depends_on_ids=depends_on_ids,
+            )
+            return IngestionResult(
+                action=ResolutionAction.ADD_NEW,
+                primary_node=new_node,
+                explanation=new_node.decision_reason or "",
+            )
+
+        # Separate candidates into same-context vs different-context
+        same_scope = [n for n in candidates if n.context_scope == claim_scope]
+
+        # Branch B: Different context scope -> COEXIST alongside existing memories
+        if not same_scope:
+            new_node = self._create_and_link_dependencies(
+                content=content,
+                entity=claim_entity,
+                attribute=claim_attr,
+                value=claim_value,
+                context_scope=claim_scope,
+                allowed_roles=roles,
+                valid_from=event_time,
+                status=MemoryStatus.ACTIVE,
+                confidence=initial_conf,
+                provenance=provenance,
+                decision_reason=f"Coexists in distinct context scope {claim_scope}.",
+                depends_on_ids=depends_on_ids,
+            )
+            edges: list[MemoryEdge] = []
+            for existing in candidates:
+                edge = self.store.add_edge(
+                    MemoryEdge(
+                        source_node_id=new_node.id,
+                        target_node_id=existing.id,
+                        edge_type=EdgeType.COEXISTS_WITH,
+                        reason=f"Different contexts: {claim_scope} vs {existing.context_scope}",
+                    )
+                )
+                edges.append(edge)
+
+            return IngestionResult(
+                action=ResolutionAction.COEXIST,
+                primary_node=new_node,
+                affected_nodes=candidates,
+                edges_created=edges,
+                explanation=f"New claim coexists with {len(candidates)} memory(ies) due to distinct context scope.",
+            )
+
+        # Branch C: Same value in same context -> MERGE (Duplicate / Corroboration check)
+        matching_value_nodes = [
+            n for n in same_scope if self._normalize(n.value) == self._normalize(claim_value)
+        ]
+        if matching_value_nodes:
+            target = matching_value_nodes[0]
+            known_sources = set(target.provenance.corroborating_sources)
+            known_sources.add(target.provenance.source_id)
+
+            if provenance.source_id in known_sources:
+                # Same source repeating itself: do NOT inflate confidence or corroboration_count
+                explanation = (
+                    f"Duplicate claim from the same source '{provenance.source_id}'; "
+                    f"confidence kept at {target.confidence:.4f}."
+                )
+                self.store.log_audit("DEDUP_SAME_SOURCE", target.id, explanation)
+                return IngestionResult(
+                    action=ResolutionAction.MERGE,
+                    primary_node=target,
+                    explanation=explanation,
+                )
+
+            # Distinct new source corroborates the claim -> boost confidence & track source
+            old_conf = target.confidence
+            target.confidence = self.boost_confidence(old_conf)
+            target.corroboration_count += 1
+            target.provenance.corroborating_sources.append(provenance.source_id)
+            target.decision_reason = (
+                f"Corroborated by distinct source '{provenance.source_id}' "
+                f"(confidence {old_conf:.4f} -> {target.confidence:.4f})."
+            )
+            self.store.update_node(target)
+            return IngestionResult(
+                action=ResolutionAction.MERGE,
+                primary_node=target,
+                explanation=target.decision_reason,
+            )
+
+        # Branch D: Conflicting value in the same context! Compare SourceAuthority weights.
+        incoming_weight = provenance.source_type.weight()
+        max_existing_weight = max(n.provenance.source_type.weight() for n in same_scope)
+
+        # D1: Incoming source has STRICTLY HIGHER authority -> SUPERSEDE existing memories
+        if incoming_weight > max_existing_weight:
+            new_node = self._create_and_link_dependencies(
+                content=content,
+                entity=claim_entity,
+                attribute=claim_attr,
+                value=claim_value,
+                context_scope=claim_scope,
+                allowed_roles=roles,
+                valid_from=event_time,
+                status=MemoryStatus.ACTIVE,
+                confidence=initial_conf,
+                provenance=provenance,
+                decision_reason=(
+                    f"Superseded {len(same_scope)} lower-authority memory(ies) "
+                    f"(authority {incoming_weight:.2f} > {max_existing_weight:.2f})."
+                ),
+                depends_on_ids=depends_on_ids,
+            )
+
+            affected: list[MemoryNode] = []
+            edges_created: list[MemoryEdge] = []
+            cascade_alerts: list[str] = []
+
+            for old_node in same_scope:
+                old_node.status = MemoryStatus.HISTORICAL
+                old_node.valid_to = event_time
+                old_node.decision_reason = (
+                    f"Superseded by {new_node.id} ({provenance.source_type.value}) at {event_time.isoformat()}."
+                )
+                self.store.update_node(old_node)
+                affected.append(old_node)
+
+                edge = self.store.add_edge(
+                    MemoryEdge(
+                        source_node_id=new_node.id,
+                        target_node_id=old_node.id,
+                        edge_type=EdgeType.SUPERSEDES,
+                        reason=f"Higher authority {provenance.source_type.value} replaced {old_node.value} with {claim_value}",
+                    )
+                )
+                edges_created.append(edge)
+
+                # Trigger dependency cascade on downstream memories
+                cascaded_nodes, alerts = self._cascade_dependents(old_node, new_node)
+                affected.extend(cascaded_nodes)
+                cascade_alerts.extend(alerts)
+
+            return IngestionResult(
+                action=ResolutionAction.SUPERSEDE,
+                primary_node=new_node,
+                affected_nodes=affected,
+                edges_created=edges_created,
+                cascade_alerts=cascade_alerts,
+                explanation=new_node.decision_reason or "",
+            )
+
+        # D2: Incoming source has STRICTLY LOWER authority -> REJECT incoming claim
+        if incoming_weight < max_existing_weight:
+            rejected_node = self._create_and_link_dependencies(
+                content=content,
+                entity=claim_entity,
+                attribute=claim_attr,
+                value=claim_value,
+                context_scope=claim_scope,
+                allowed_roles=roles,
+                valid_from=event_time,
+                status=MemoryStatus.REJECTED,
+                confidence=initial_conf,
+                provenance=provenance,
+                decision_reason=(
+                    f"Rejected: source authority ({incoming_weight:.2f}) is lower than "
+                    f"existing memory authority ({max_existing_weight:.2f})."
+                ),
+                depends_on_ids=depends_on_ids,
+            )
+
+            edges_created = []
+            for existing in same_scope:
+                edge = self.store.add_edge(
+                    MemoryEdge(
+                        source_node_id=rejected_node.id,
+                        target_node_id=existing.id,
+                        edge_type=EdgeType.CONTRADICTS,
+                        reason=f"Lower-authority claim '{claim_value}' rejected against '{existing.value}'",
+                    )
+                )
+                edges_created.append(edge)
+
+            return IngestionResult(
+                action=ResolutionAction.REJECT,
+                primary_node=rejected_node,
+                affected_nodes=same_scope,
+                edges_created=edges_created,
+                explanation=rejected_node.decision_reason or "",
+            )
+
+        # D3: Equal-Authority Conflict Policy (Decision 1A) -> Quarantine BOTH as CONTESTED
+        contested_new = self._create_and_link_dependencies(
+            content=content,
+            entity=claim_entity,
+            attribute=claim_attr,
+            value=claim_value,
+            context_scope=claim_scope,
+            allowed_roles=roles,
+            valid_from=event_time,
+            status=MemoryStatus.CONTESTED,
+            confidence=initial_conf,
+            provenance=provenance,
+            decision_reason=(
+                f"Quarantined as CONTESTED: conflicts with equal-authority memory "
+                f"({provenance.source_type.value}, weight={incoming_weight:.2f})."
+            ),
+            depends_on_ids=depends_on_ids,
+        )
+
+        affected_contested: list[MemoryNode] = []
+        edges_contested: list[MemoryEdge] = []
+        for existing in same_scope:
+            existing.status = MemoryStatus.CONTESTED
+            existing.decision_reason = (
+                f"Quarantined as CONTESTED due to equal-authority conflict with {contested_new.id}."
+            )
+            self.store.update_node(existing)
+            affected_contested.append(existing)
+
+            edge = self.store.add_edge(
+                MemoryEdge(
+                    source_node_id=contested_new.id,
+                    target_node_id=existing.id,
+                    edge_type=EdgeType.CONTRADICTS,
+                    reason=(
+                        f"Equal-authority conflict ({provenance.source_type.value}): "
+                        f"'{existing.value}' vs '{claim_value}'"
+                    ),
+                )
+            )
+            edges_contested.append(edge)
+
+        return IngestionResult(
+            action=ResolutionAction.CONTEST,
+            primary_node=contested_new,
+            affected_nodes=affected_contested,
+            edges_created=edges_contested,
+            explanation=(
+                f"Quarantined {len(affected_contested) + 1} equal-authority conflicting "
+                f"memories as CONTESTED; neither was superseded."
+            ),
+        )
+
+    def resolve_contested(self, winner_node_id: str, reviewer_id: str) -> MemoryNode:
+        """
+        Human-in-the-loop resolution for CONTESTED memories.
+
+        Authenticates the reviewer first (outside the transaction so rejected attempts
+        remain in audit_log), then atomically promotes the winner to ACTIVE, marks
+        competing same-scope CONTESTED nodes as HISTORICAL, creates SUPERSEDES edges,
+        flags downstream dependents as NEEDS_REVIEW, and logs the resolution.
+        """
+        # 1. Authenticate & authorize reviewer outside the transaction so failed attempts persist
+        reviewer_role = self._authorize_reviewer(reviewer_id)
+
+        with self.store.transaction():
+            # 2. Fetch and validate the requested winner node
+            winner = self.store.get_node(winner_node_id)
+            if winner is None:
+                raise ValueError(f"Memory node '{winner_node_id}' does not exist.")
+            if winner.status != MemoryStatus.CONTESTED:
+                raise ValueError(
+                    f"Memory node '{winner_node_id}' has status '{winner.status.value}', "
+                    f"but must be 'contested' to resolve."
+                )
+
+            # 3. Find competing CONTESTED nodes with same (entity, attribute, context_scope)
+            candidates = self.store.find_by_entity_attribute(winner.entity, winner.attribute)
+            losers = [
+                node
+                for node in candidates
+                if node.id != winner.id
+                and node.status == MemoryStatus.CONTESTED
+                and node.context_scope == winner.context_scope
+            ]
+            if not losers:
+                raise ValueError(
+                    f"No competing contested memories found for '{winner_node_id}' "
+                    f"in context scope {winner.context_scope}."
+                )
+
+            resolved_at = utc_now()
+
+            # 4. Promote winner to ACTIVE (preserve provenance.verified as-is)
+            winner.status = MemoryStatus.ACTIVE
+            winner.decision_reason = (
+                f"Resolved contested conflict by '{reviewer_id}' (role='{reviewer_role}'); "
+                f"superseded {len(losers)} competing memory(ies)."
+            )
+            self.store.update_node(winner)
+
+            # 5. Mark losing contested nodes HISTORICAL, link SUPERSEDES edges, and cascade
+            for loser in losers:
+                loser.status = MemoryStatus.HISTORICAL
+                loser.valid_to = resolved_at
+                loser.decision_reason = (
+                    f"Marked HISTORICAL after conflict resolution by '{reviewer_id}' "
+                    f"(role='{reviewer_role}'); superseded by {winner.id}."
+                )
+                self.store.update_node(loser)
+
+                self.store.add_edge(
+                    MemoryEdge(
+                        source_node_id=winner.id,
+                        target_node_id=loser.id,
+                        edge_type=EdgeType.SUPERSEDES,
+                        reason=(
+                            f"Manual conflict resolution by '{reviewer_id}' ({reviewer_role}): "
+                            f"'{winner.value}' superseded '{loser.value}'"
+                        ),
+                    )
+                )
+
+                self._cascade_dependents(loser, winner)
+
+            # 6. Record clear resolution audit entry inside the same atomic transaction
+            loser_ids = ", ".join(loser.id for loser in losers)
+            self.store.log_audit(
+                "RESOLVE_CONTESTED",
+                winner.id,
+                f"Reviewer '{reviewer_id}' (role='{reviewer_role}') resolved contested memory: "
+                f"winner={winner.id}, losers=[{loser_ids}]",
+            )
+
+        return winner
+
+    def _cascade_dependents(
+        self,
+        superseded_node: MemoryNode,
+        replacement_node: MemoryNode,
+    ) -> tuple[list[MemoryNode], list[str]]:
+        """
+        Flag active downstream memories that depend on `superseded_node` as NEEDS_REVIEW.
+        Shared by both automatic SUPERSEDE ingestion and manual resolve_contested().
+        """
+        flagged_nodes: list[MemoryNode] = []
+        cascade_alerts: list[str] = []
+
+        for dep in self.store.get_dependents(superseded_node.id):
+            if dep.id == replacement_node.id:
+                continue
+            if dep.status not in (MemoryStatus.HISTORICAL, MemoryStatus.REJECTED):
+                dep.status = MemoryStatus.NEEDS_REVIEW
+                dep.decision_reason = (
+                    f"Upstream memory {superseded_node.id} "
+                    f"({superseded_node.entity}.{superseded_node.attribute}) "
+                    f"was superseded by {replacement_node.id}."
+                )
+                self.store.update_node(dep)
+                flagged_nodes.append(dep)
+                cascade_alerts.append(
+                    f"Cascade alert: '{dep.content}' ({dep.id}) marked NEEDS_REVIEW."
+                )
+
+        return flagged_nodes, cascade_alerts
+
+    def _create_and_link_dependencies(
+        self,
+        content: str,
+        entity: str,
+        attribute: str,
+        value: str,
+        context_scope: dict[str, str],
+        allowed_roles: list[str],
+        valid_from: datetime,
+        status: MemoryStatus,
+        confidence: float,
+        provenance: SourceProvenance,
+        decision_reason: str,
+        depends_on_ids: Optional[list[str]] = None,
+    ) -> MemoryNode:
+        """Helper to build, save, and attach any DEPENDS_ON edges for a new MemoryNode."""
+        node = MemoryNode(
+            content=content,
+            entity=entity,
+            attribute=attribute,
+            value=value,
+            context_scope=context_scope,
+            allowed_roles=allowed_roles,
+            valid_from=valid_from,
+            status=status,
+            confidence=confidence,
+            provenance=provenance,
+            decision_reason=decision_reason,
+        )
+        self.store.add_node(node)
+
+        if depends_on_ids:
+            for parent_id in depends_on_ids:
+                self.add_dependency(
+                    child_node_id=node.id,
+                    parent_node_id=parent_id,
+                    reason=f"{node.entity}.{node.attribute} depends on {parent_id}",
+                )
+
+        return node

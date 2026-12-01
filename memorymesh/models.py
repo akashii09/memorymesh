@@ -91,6 +91,10 @@ class SourceProvenance(BaseModel):
     channel: str = Field(default="api", description="Origin channel, e.g. 'support_chat', 'ci_cd'")
     verified: bool = Field(default=False, description="True if cryptographically or system-verified")
     ingested_at: datetime = Field(default_factory=utc_now)
+    corroborating_sources: list[str] = Field(
+        default_factory=list,
+        description="Distinct source_ids that have confirmed this exact claim",
+    )
     notes: Optional[str] = Field(default=None)
 
 

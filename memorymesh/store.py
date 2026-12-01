@@ -13,6 +13,7 @@ from collections import deque
 from datetime import datetime, timezone
 import json
 import sqlite3
+from contextlib import contextmanager
 from typing import Optional
 
 from memorymesh.models import (
@@ -55,6 +56,7 @@ class MemoryGraphStore:
         self.db_path = db_path
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        self._in_transaction = False
         self._init_tables()
 
     def _init_tables(self) -> None:
@@ -109,6 +111,29 @@ class MemoryGraphStore:
             """
         )
         self._conn.commit()
+
+    def _commit_if_needed(self) -> None:
+        """Commit only when no larger transaction is in progress."""
+        if not self._in_transaction:
+            self._conn.commit()
+
+    @contextmanager
+    def transaction(self):
+        """Group multiple store operations into one atomic transaction."""
+        if self._in_transaction:
+            raise RuntimeError("Nested transactions are not supported.")
+
+        self._conn.execute("BEGIN IMMEDIATE")
+        self._in_transaction = True
+
+        try:
+            yield
+            self._conn.commit()
+        except Exception:
+            self._conn.rollback()
+            raise
+        finally:
+            self._in_transaction = False
 
     def close(self) -> None:
         """Close the underlying SQLite connection."""
@@ -181,7 +206,7 @@ class MemoryGraphStore:
                 _to_iso(node.updated_at),
             ),
         )
-        self._conn.commit()
+        self._commit_if_needed()
         self.log_audit("ADD_NODE", node.id, f"Added {node.entity}.{node.attribute}={node.value} ({node.status.value})")
         return node
 
@@ -226,7 +251,7 @@ class MemoryGraphStore:
                 node.id,
             ),
         )
-        self._conn.commit()
+        self._commit_if_needed()
         self.log_audit("UPDATE_NODE", node.id, f"Updated status={node.status.value}, valid_to={_to_iso(node.valid_to)}")
         return node
 
@@ -287,7 +312,7 @@ class MemoryGraphStore:
                 _to_iso(edge.created_at),
             ),
         )
-        self._conn.commit()
+        self._commit_if_needed()
         self.log_audit(
             "ADD_EDGE",
             edge.source_node_id,
@@ -429,7 +454,7 @@ class MemoryGraphStore:
             "INSERT INTO audit_log (timestamp, action, node_id, detail) VALUES (?, ?, ?, ?)",
             (_to_iso(utc_now()), action, node_id, detail),
         )
-        self._conn.commit()
+        self._commit_if_needed()
 
     def get_audit_log(self, limit: int = 100) -> list[dict]:
         """Fetch recent audit entries newest-first."""
