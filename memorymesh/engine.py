@@ -489,6 +489,11 @@ class MemoryEngine:
 
         # D1: Incoming source has STRICTLY HIGHER authority -> SUPERSEDE existing memories
         if incoming_weight > max_existing_weight:
+            self._validate_chronological_order(
+                event_time,
+                same_scope,
+                action_label="Supersession",
+            )
             supersede_roles = self._resolve_modify_roles(explicit_allowed_roles, same_scope)
             new_node = self._create_and_link_dependencies(
                 content=content,
@@ -832,13 +837,18 @@ class MemoryEngine:
                 seen.append(src)
         return seen
 
-    def _validate_chronological_order(self, event_time: datetime, nodes: list[MemoryNode]) -> None:
+    def _validate_chronological_order(
+        self,
+        event_time: datetime,
+        nodes: list[MemoryNode],
+        action_label: str = "Confirmation",
+    ) -> None:
         """Reject timestamps strictly earlier than an existing node's valid_from."""
         for old_node in nodes:
             old_valid_from = self._ensure_utc(old_node.valid_from)
             if event_time < old_valid_from:
                 raise ValueError(
-                    f"Confirmation timestamp {event_time.isoformat()} precedes existing memory "
+                    f"{action_label} timestamp {event_time.isoformat()} precedes existing memory "
                     f"{old_node.id} valid_from {old_valid_from.isoformat()}."
                 )
 

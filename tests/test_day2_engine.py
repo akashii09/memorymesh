@@ -257,3 +257,70 @@ def test_distinct_context_scopes_coexist(engine: MemoryEngine):
     staging_only = engine.store.query_nodes(context_filter={"env": "staging"})
     assert [n.value for n in prod_only] == ["3.12"]
     assert [n.value for n in staging_only] == ["3.10"]
+
+
+def test_out_of_order_supersede_rejected_and_rolled_back(engine: MemoryEngine):
+    """Out-of-order higher-authority SUPERSEDE raises ValueError and leaves store unchanged."""
+    t_existing_utc = datetime(2026, 11, 15, 12, 0, tzinfo=timezone.utc)
+    t_earlier_utc = datetime(2026, 11, 10, 12, 0, tzinfo=timezone.utc)
+    t_earlier_naive = datetime(2026, 11, 15, 11, 0)
+    t_later_naive = datetime(2026, 11, 16, 9, 0)
+
+    base = engine.ingest(
+        content="Customer 101's tier is silver.",
+        entity="customer_101",
+        attribute="tier",
+        value="silver",
+        valid_from=t_existing_utc,
+        provenance=SourceProvenance(
+            source_id="support_chat",
+            source_type=SourceAuthority.CHAT_CLAIM,
+        ),
+    ).primary_node
+
+    nodes_before = len(engine.store.get_all_nodes())
+    edges_before = len(engine.store.get_all_edges(caller_role="admin"))
+    audits_before = len(engine.store.get_audit_log(limit=100, caller_role="admin"))
+
+    for bad_time in (t_earlier_utc, t_earlier_naive):
+        with pytest.raises(ValueError, match=r"Supersession timestamp .* precedes existing memory"):
+            engine.ingest(
+                content="Customer 101's tier is gold.",
+                entity="customer_101",
+                attribute="tier",
+                value="gold",
+                valid_from=bad_time,
+                provenance=SourceProvenance(
+                    source_id="kyc_system",
+                    source_type=SourceAuthority.VERIFIED_SYSTEM,
+                    verified=True,
+                ),
+            )
+
+        refreshed = engine.store.get_node(base.id)
+        assert refreshed is not None
+        assert refreshed.status == MemoryStatus.ACTIVE
+        assert refreshed.valid_to is None
+        assert len(engine.store.get_all_nodes()) == nodes_before
+        assert len(engine.store.get_all_edges(caller_role="admin")) == edges_before
+        assert len(engine.store.get_audit_log(limit=100, caller_role="admin")) == audits_before
+
+    # Chronologically valid naive timestamp (>= existing UTC valid_from) succeeds and normalizes to UTC
+    ok = engine.ingest(
+        content="Customer 101's tier is gold.",
+        entity="customer_101",
+        attribute="tier",
+        value="gold",
+        valid_from=t_later_naive,
+        provenance=SourceProvenance(
+            source_id="kyc_system",
+            source_type=SourceAuthority.VERIFIED_SYSTEM,
+            verified=True,
+        ),
+    )
+    assert ok.action == ResolutionAction.SUPERSEDE
+    assert ok.primary_node.valid_from == datetime(2026, 11, 16, 9, 0, tzinfo=timezone.utc)
+    closed = engine.store.get_node(base.id)
+    assert closed is not None
+    assert closed.status == MemoryStatus.HISTORICAL
+    assert closed.valid_to == datetime(2026, 11, 16, 9, 0, tzinfo=timezone.utc)
