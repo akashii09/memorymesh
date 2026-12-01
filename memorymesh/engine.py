@@ -188,11 +188,17 @@ class MemoryEngine:
         event_time = self._ensure_utc(valid_from) if valid_from is not None else utc_now()
 
         # 1. Extract structured claim (entity, attribute, value, context_scope)
-        extracted = self.llm.extract_claim(content)
-        claim_entity = entity or extracted["entity"]
-        claim_attr = attribute or extracted["attribute"]
-        claim_value = value or extracted["value"]
-        claim_scope = context_scope if context_scope is not None else extracted.get("context_scope", {})
+        if entity and attribute and value and context_scope is not None:
+            claim_entity = entity
+            claim_attr = attribute
+            claim_value = value
+            claim_scope = context_scope
+        else:
+            extracted = self.llm.extract_claim(content)
+            claim_entity = entity or extracted["entity"]
+            claim_attr = attribute or extracted["attribute"]
+            claim_value = value or extracted["value"]
+            claim_scope = context_scope if context_scope is not None else extracted.get("context_scope", {})
         explicit_allowed_roles = list(allowed_roles) if allowed_roles is not None else None
         roles = explicit_allowed_roles if explicit_allowed_roles is not None else ["all"]
 

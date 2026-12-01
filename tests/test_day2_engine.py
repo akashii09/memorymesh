@@ -324,3 +324,114 @@ def test_out_of_order_supersede_rejected_and_rolled_back(engine: MemoryEngine):
     assert closed is not None
     assert closed.status == MemoryStatus.HISTORICAL
     assert closed.valid_to == datetime(2026, 11, 16, 9, 0, tzinfo=timezone.utc)
+
+
+def test_fully_structured_ingest_skips_extract_claim(engine: MemoryEngine, monkeypatch):
+    """Fully structured claims with explicit context_scope must bypass llm.extract_claim."""
+    def fail_if_called(_content: str):
+        raise AssertionError("extract_claim should not be called for fully structured claims")
+
+    monkeypatch.setattr(engine.llm, "extract_claim", fail_if_called)
+
+    prov = SourceProvenance(
+        source_id="kyc_api",
+        source_type=SourceAuthority.VERIFIED_SYSTEM,
+        verified=True,
+    )
+    r_empty_scope = engine.ingest(
+        content="Customer 101's tier is gold.",
+        entity="customer_101",
+        attribute="tier",
+        value="gold",
+        context_scope={},
+        provenance=prov,
+    )
+    assert r_empty_scope.primary_node.entity == "customer_101"
+    assert r_empty_scope.primary_node.attribute == "tier"
+    assert r_empty_scope.primary_node.value == "gold"
+    assert r_empty_scope.primary_node.context_scope == {}
+
+    r_scoped = engine.ingest(
+        content="Server A uses Python 3.12 in prod.",
+        entity="server_a",
+        attribute="python_version",
+        value="3.12",
+        context_scope={"env": "prod"},
+        provenance=prov,
+    )
+    assert r_scoped.primary_node.context_scope == {"env": "prod"}
+
+
+def test_ingest_missing_context_scope_still_invokes_extract_claim(engine: MemoryEngine, monkeypatch):
+    """When context_scope is None, extract_claim is still invoked to infer context scope."""
+    calls: list[str] = []
+    original_extract = engine.llm.extract_claim
+
+    def spy_extract(text: str):
+        calls.append(text)
+        return original_extract(text)
+
+    monkeypatch.setattr(engine.llm, "extract_claim", spy_extract)
+
+    res = engine.ingest(
+        content="Server B migrated to Python 3.12 in prod.",
+        entity="server_b",
+        attribute="python_version",
+        value="3.12",
+        context_scope=None,
+        provenance=SourceProvenance(
+            source_id="ci_cd",
+            source_type=SourceAuthority.VERIFIED_SYSTEM,
+            verified=True,
+        ),
+    )
+    assert len(calls) == 1
+    assert res.primary_node.entity == "server_b"
+    assert res.primary_node.attribute == "python_version"
+    assert res.primary_node.value == "3.12"
+    assert res.primary_node.context_scope == {"env": "prod"}
+
+
+def test_ingest_missing_or_empty_structured_field_still_invokes_extract_claim(
+    engine: MemoryEngine, monkeypatch
+):
+    """If any of entity/attribute/value is missing or empty, extract_claim fills the gap."""
+    calls: list[str] = []
+    original_extract = engine.llm.extract_claim
+
+    def spy_extract(text: str):
+        calls.append(text)
+        return original_extract(text)
+
+    monkeypatch.setattr(engine.llm, "extract_claim", spy_extract)
+    prov = SourceProvenance(
+        source_id="ci_cd",
+        source_type=SourceAuthority.VERIFIED_SYSTEM,
+        verified=True,
+    )
+
+    # Missing value (None) with explicit context_scope -> still extracts value, preserves scope
+    r_missing = engine.ingest(
+        content="Server C uses Python 3.11 in prod.",
+        entity="server_c",
+        attribute="python_version",
+        value=None,
+        context_scope={"env": "staging"},
+        provenance=prov,
+    )
+    assert len(calls) == 1
+    assert r_missing.primary_node.value == "3.11"
+    assert r_missing.primary_node.context_scope == {"env": "staging"}
+
+    # Empty string value ("") -> preserves fallback semantics via extract_claim
+    r_empty = engine.ingest(
+        content="Customer 101's tier is gold.",
+        entity="customer_101",
+        attribute="tier",
+        value="",
+        context_scope={},
+        provenance=prov,
+    )
+    assert len(calls) == 2
+    assert r_empty.primary_node.value == "gold"
+    assert r_empty.primary_node.context_scope == {}
