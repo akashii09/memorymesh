@@ -1,6 +1,6 @@
 {
   "report_version": "1.0.0",
-  "generated_at_utc": "2026-12-02T09:42:00.642584+00:00",
+  "generated_at_utc": "2026-12-02T11:20:17.622292+00:00",
   "dataset_version": "1.0.0",
   "total_dataset_scenarios": 100,
   "total_rbac_scenarios": 25,
@@ -31,6 +31,7 @@
             "f1": 1.0,
             "exact_action_precision": 1.0,
             "exact_action_recall": 1.0,
+            "exact_action_f1": 1.0,
             "pair_precision": 1.0,
             "pair_recall": 1.0,
             "tp": 64,
@@ -39,7 +40,169 @@
             "exact_tp": 64,
             "pair_tp": 64,
             "pair_fp": 0,
-            "pair_fn": 0
+            "pair_fn": 0,
+            "zero_denominator_convention": "Overall/per-outcome metrics return 0.0 when denominator <= 0; category-wise metrics return null (N/A) when denominator == 0 (e.g. zero ground-truth support and zero predicted positives) and preserve 0.0 whenever a denominator > 0; unsupported baselines report NOT_SUPPORTED.",
+            "per_outcome": {
+              "contest": {
+                "action": "contest",
+                "label": "contradiction",
+                "is_conflict_outcome": true,
+                "support": 11,
+                "predicted_count": 11,
+                "tp": 11,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "supersede": {
+                "action": "supersede",
+                "label": "supersession",
+                "is_conflict_outcome": true,
+                "support": 37,
+                "predicted_count": 37,
+                "tp": 37,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "reject": {
+                "action": "reject",
+                "label": "rejection",
+                "is_conflict_outcome": true,
+                "support": 16,
+                "predicted_count": 16,
+                "tp": 16,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "coexist": {
+                "action": "coexist",
+                "label": "coexistence",
+                "is_conflict_outcome": false,
+                "support": 15,
+                "predicted_count": 15,
+                "tp": 15,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "modify": {
+                "action": "modify",
+                "label": "modification",
+                "is_conflict_outcome": false,
+                "support": 6,
+                "predicted_count": 6,
+                "tp": 6,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "merge": {
+                "action": "merge",
+                "label": "merge_dedup",
+                "is_conflict_outcome": false,
+                "support": 27,
+                "predicted_count": 27,
+                "tp": 27,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              }
+            },
+            "per_category": {
+              "context_switching": {
+                "category": "context_switching",
+                "total_subsequent_events": 15,
+                "support": 0,
+                "predicted_positives": 0,
+                "tp": 0,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 0,
+                "precision": null,
+                "recall": null,
+                "f1": null
+              },
+              "contradictory": {
+                "category": "contradictory",
+                "total_subsequent_events": 21,
+                "support": 21,
+                "predicted_positives": 21,
+                "tp": 21,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 21,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "dependency_update": {
+                "category": "dependency_update",
+                "total_subsequent_events": 15,
+                "support": 14,
+                "predicted_positives": 14,
+                "tp": 14,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 14,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "duplicate": {
+                "category": "duplicate",
+                "total_subsequent_events": 26,
+                "support": 0,
+                "predicted_positives": 0,
+                "tp": 0,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 0,
+                "precision": null,
+                "recall": null,
+                "f1": null
+              },
+              "outdated_stale": {
+                "category": "outdated_stale",
+                "total_subsequent_events": 20,
+                "support": 15,
+                "predicted_positives": 15,
+                "tp": 15,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 15,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "uncertain_unverified": {
+                "category": "uncertain_unverified",
+                "total_subsequent_events": 15,
+                "support": 14,
+                "predicted_positives": 14,
+                "tp": 14,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 14,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              }
+            },
+            "failure_cases": []
           },
           "stale": {
             "historical_stale_item_rate": 0.0,
@@ -120,10 +283,178 @@
           },
           "latency": {
             "query_count": 100,
-            "mean_ms": 0.0889,
-            "p50_ms": 0.087,
-            "p95_ms": 0.1292,
-            "total_wall_ms": 432.462
+            "mean_ms": 0.0844,
+            "p50_ms": 0.084,
+            "p95_ms": 0.1161,
+            "total_wall_ms": 389.501
+          },
+          "provenance_diagnostic": {
+            "supported": true,
+            "predictive_calibration_supported": false,
+            "brier_score": "NOT_SUPPORTED",
+            "ece": "NOT_SUPPORTED",
+            "total_events_inspected": 231,
+            "unique_nodes_evaluated": 207,
+            "diagnostic_note": "MemoryNode.confidence is a source-authority and corroboration trust heuristic, not a calibrated predictive probability. Therefore predictive_calibration_supported=false and Brier/ECE are NOT_SUPPORTED; this diagnostic reports observed node lifecycle outcomes grouped by SourceAuthority tier and provenance confidence band.",
+            "by_source_tier": {
+              "verified_system": {
+                "tier": "verified_system",
+                "authority_weight": 1.0,
+                "record_count": 112,
+                "mean_confidence": 0.99,
+                "status_counts": {
+                  "active": 91,
+                  "historical": 5,
+                  "contested": 0,
+                  "rejected": 0,
+                  "needs_review": 16
+                },
+                "active_survival_rate": 0.8125,
+                "rejected_rate": 0.0,
+                "contested_rate": 0.0
+              },
+              "authenticated_user": {
+                "tier": "authenticated_user",
+                "authority_weight": 0.85,
+                "record_count": 14,
+                "mean_confidence": 0.8509,
+                "status_counts": {
+                  "active": 5,
+                  "historical": 3,
+                  "contested": 6,
+                  "rejected": 0,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.3571,
+                "rejected_rate": 0.0,
+                "contested_rate": 0.4286
+              },
+              "documentation": {
+                "tier": "documentation",
+                "authority_weight": 0.75,
+                "record_count": 35,
+                "mean_confidence": 0.756,
+                "status_counts": {
+                  "active": 7,
+                  "historical": 27,
+                  "contested": 0,
+                  "rejected": 1,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.2,
+                "rejected_rate": 0.0286,
+                "contested_rate": 0.0
+              },
+              "chat_claim": {
+                "tier": "chat_claim",
+                "authority_weight": 0.5,
+                "record_count": 17,
+                "mean_confidence": 0.5,
+                "status_counts": {
+                  "active": 5,
+                  "historical": 7,
+                  "contested": 2,
+                  "rejected": 3,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.2941,
+                "rejected_rate": 0.1765,
+                "contested_rate": 0.1176
+              },
+              "unverified_external": {
+                "tier": "unverified_external",
+                "authority_weight": 0.25,
+                "record_count": 29,
+                "mean_confidence": 0.25,
+                "status_counts": {
+                  "active": 2,
+                  "historical": 7,
+                  "contested": 8,
+                  "rejected": 12,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.069,
+                "rejected_rate": 0.4138,
+                "contested_rate": 0.2759
+              }
+            },
+            "by_confidence_band": {
+              "[0.0, 0.3)": {
+                "band": "[0.0, 0.3)",
+                "lower": 0.0,
+                "upper": 0.3,
+                "record_count": 29,
+                "mean_confidence": 0.25,
+                "status_counts": {
+                  "active": 2,
+                  "historical": 7,
+                  "contested": 8,
+                  "rejected": 12,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.069
+              },
+              "[0.3, 0.6)": {
+                "band": "[0.3, 0.6)",
+                "lower": 0.3,
+                "upper": 0.6,
+                "record_count": 17,
+                "mean_confidence": 0.5,
+                "status_counts": {
+                  "active": 5,
+                  "historical": 7,
+                  "contested": 2,
+                  "rejected": 3,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.2941
+              },
+              "[0.6, 0.8)": {
+                "band": "[0.6, 0.8)",
+                "lower": 0.6,
+                "upper": 0.8,
+                "record_count": 34,
+                "mean_confidence": 0.7546,
+                "status_counts": {
+                  "active": 6,
+                  "historical": 27,
+                  "contested": 0,
+                  "rejected": 1,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.1765
+              },
+              "[0.8, 0.9)": {
+                "band": "[0.8, 0.9)",
+                "lower": 0.8,
+                "upper": 0.9,
+                "record_count": 15,
+                "mean_confidence": 0.8478,
+                "status_counts": {
+                  "active": 6,
+                  "historical": 3,
+                  "contested": 6,
+                  "rejected": 0,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.4
+              },
+              "[0.9, 1.0]": {
+                "band": "[0.9, 1.0]",
+                "lower": 0.9,
+                "upper": 1.0,
+                "record_count": 112,
+                "mean_confidence": 0.99,
+                "status_counts": {
+                  "active": 91,
+                  "historical": 5,
+                  "contested": 0,
+                  "rejected": 0,
+                  "needs_review": 16
+                },
+                "active_survival_rate": 0.8125
+              }
+            }
           },
           "unsupported_capabilities": []
         },
@@ -140,6 +471,7 @@
             "f1": "NOT_SUPPORTED",
             "exact_action_precision": "NOT_SUPPORTED",
             "exact_action_recall": "NOT_SUPPORTED",
+            "exact_action_f1": "NOT_SUPPORTED",
             "pair_precision": "NOT_SUPPORTED",
             "pair_recall": "NOT_SUPPORTED",
             "tp": 0,
@@ -148,7 +480,11 @@
             "exact_tp": 0,
             "pair_tp": 0,
             "pair_fp": 0,
-            "pair_fn": 0
+            "pair_fn": 0,
+            "zero_denominator_convention": "Overall/per-outcome metrics return 0.0 when denominator <= 0; category-wise metrics return null (N/A) when denominator == 0 (e.g. zero ground-truth support and zero predicted positives) and preserve 0.0 whenever a denominator > 0; unsupported baselines report NOT_SUPPORTED.",
+            "per_outcome": {},
+            "per_category": {},
+            "failure_cases": []
           },
           "stale": {
             "historical_stale_item_rate": 0.4316,
@@ -229,10 +565,21 @@
           },
           "latency": {
             "query_count": 100,
-            "mean_ms": 0.0223,
-            "p50_ms": 0.02,
-            "p95_ms": 0.031,
-            "total_wall_ms": 5.024
+            "mean_ms": 0.0239,
+            "p50_ms": 0.021,
+            "p95_ms": 0.033,
+            "total_wall_ms": 5.613
+          },
+          "provenance_diagnostic": {
+            "supported": false,
+            "predictive_calibration_supported": false,
+            "brier_score": "NOT_SUPPORTED",
+            "ece": "NOT_SUPPORTED",
+            "total_events_inspected": 231,
+            "unique_nodes_evaluated": 0,
+            "diagnostic_note": "Baseline does not compute provenance confidence scores or node lifecycle statuses; predictive calibration (Brier/ECE) is NOT_SUPPORTED.",
+            "by_source_tier": {},
+            "by_confidence_band": {}
           },
           "unsupported_capabilities": [
             "rbac_enforcement",
@@ -258,6 +605,7 @@
             "f1": "NOT_SUPPORTED",
             "exact_action_precision": "NOT_SUPPORTED",
             "exact_action_recall": "NOT_SUPPORTED",
+            "exact_action_f1": "NOT_SUPPORTED",
             "pair_precision": "NOT_SUPPORTED",
             "pair_recall": "NOT_SUPPORTED",
             "tp": 0,
@@ -266,7 +614,11 @@
             "exact_tp": 0,
             "pair_tp": 0,
             "pair_fp": 0,
-            "pair_fn": 0
+            "pair_fn": 0,
+            "zero_denominator_convention": "Overall/per-outcome metrics return 0.0 when denominator <= 0; category-wise metrics return null (N/A) when denominator == 0 (e.g. zero ground-truth support and zero predicted positives) and preserve 0.0 whenever a denominator > 0; unsupported baselines report NOT_SUPPORTED.",
+            "per_outcome": {},
+            "per_category": {},
+            "failure_cases": []
           },
           "stale": {
             "historical_stale_item_rate": 0.4342,
@@ -347,10 +699,21 @@
           },
           "latency": {
             "query_count": 100,
-            "mean_ms": 0.0182,
-            "p50_ms": 0.019,
-            "p95_ms": 0.0311,
-            "total_wall_ms": 4.753
+            "mean_ms": 0.02,
+            "p50_ms": 0.021,
+            "p95_ms": 0.0341,
+            "total_wall_ms": 5.291
+          },
+          "provenance_diagnostic": {
+            "supported": false,
+            "predictive_calibration_supported": false,
+            "brier_score": "NOT_SUPPORTED",
+            "ece": "NOT_SUPPORTED",
+            "total_events_inspected": 231,
+            "unique_nodes_evaluated": 0,
+            "diagnostic_note": "Baseline does not compute provenance confidence scores or node lifecycle statuses; predictive calibration (Brier/ECE) is NOT_SUPPORTED.",
+            "by_source_tier": {},
+            "by_confidence_band": {}
           },
           "unsupported_capabilities": [
             "conflict_resolution",
@@ -440,6 +803,7 @@
             "f1": 1.0,
             "exact_action_precision": 1.0,
             "exact_action_recall": 1.0,
+            "exact_action_f1": 1.0,
             "pair_precision": 1.0,
             "pair_recall": 1.0,
             "tp": 55,
@@ -448,7 +812,169 @@
             "exact_tp": 55,
             "pair_tp": 55,
             "pair_fp": 0,
-            "pair_fn": 0
+            "pair_fn": 0,
+            "zero_denominator_convention": "Overall/per-outcome metrics return 0.0 when denominator <= 0; category-wise metrics return null (N/A) when denominator == 0 (e.g. zero ground-truth support and zero predicted positives) and preserve 0.0 whenever a denominator > 0; unsupported baselines report NOT_SUPPORTED.",
+            "per_outcome": {
+              "contest": {
+                "action": "contest",
+                "label": "contradiction",
+                "is_conflict_outcome": true,
+                "support": 10,
+                "predicted_count": 10,
+                "tp": 10,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "supersede": {
+                "action": "supersede",
+                "label": "supersession",
+                "is_conflict_outcome": true,
+                "support": 32,
+                "predicted_count": 32,
+                "tp": 32,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "reject": {
+                "action": "reject",
+                "label": "rejection",
+                "is_conflict_outcome": true,
+                "support": 13,
+                "predicted_count": 13,
+                "tp": 13,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "coexist": {
+                "action": "coexist",
+                "label": "coexistence",
+                "is_conflict_outcome": false,
+                "support": 10,
+                "predicted_count": 10,
+                "tp": 10,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "modify": {
+                "action": "modify",
+                "label": "modification",
+                "is_conflict_outcome": false,
+                "support": 5,
+                "predicted_count": 5,
+                "tp": 5,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "merge": {
+                "action": "merge",
+                "label": "merge_dedup",
+                "is_conflict_outcome": false,
+                "support": 27,
+                "predicted_count": 27,
+                "tp": 27,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              }
+            },
+            "per_category": {
+              "context_switching": {
+                "category": "context_switching",
+                "total_subsequent_events": 10,
+                "support": 0,
+                "predicted_positives": 0,
+                "tp": 0,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 0,
+                "precision": null,
+                "recall": null,
+                "f1": null
+              },
+              "contradictory": {
+                "category": "contradictory",
+                "total_subsequent_events": 18,
+                "support": 18,
+                "predicted_positives": 18,
+                "tp": 18,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 18,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "dependency_update": {
+                "category": "dependency_update",
+                "total_subsequent_events": 14,
+                "support": 13,
+                "predicted_positives": 13,
+                "tp": 13,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 13,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "duplicate": {
+                "category": "duplicate",
+                "total_subsequent_events": 26,
+                "support": 0,
+                "predicted_positives": 0,
+                "tp": 0,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 0,
+                "precision": null,
+                "recall": null,
+                "f1": null
+              },
+              "outdated_stale": {
+                "category": "outdated_stale",
+                "total_subsequent_events": 17,
+                "support": 13,
+                "predicted_positives": 13,
+                "tp": 13,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 13,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              },
+              "uncertain_unverified": {
+                "category": "uncertain_unverified",
+                "total_subsequent_events": 12,
+                "support": 11,
+                "predicted_positives": 11,
+                "tp": 11,
+                "fp": 0,
+                "fn": 0,
+                "exact_tp": 11,
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1": 1.0
+              }
+            },
+            "failure_cases": []
           },
           "stale": {
             "historical_stale_item_rate": 0.0,
@@ -529,10 +1055,178 @@
           },
           "latency": {
             "query_count": 86,
-            "mean_ms": 0.083,
+            "mean_ms": 0.0822,
             "p50_ms": 0.0835,
-            "p95_ms": 0.1222,
-            "total_wall_ms": 304.417
+            "p95_ms": 0.1108,
+            "total_wall_ms": 293.525
+          },
+          "provenance_diagnostic": {
+            "supported": true,
+            "predictive_calibration_supported": false,
+            "brier_score": "NOT_SUPPORTED",
+            "ece": "NOT_SUPPORTED",
+            "total_events_inspected": 201,
+            "unique_nodes_evaluated": 177,
+            "diagnostic_note": "MemoryNode.confidence is a source-authority and corroboration trust heuristic, not a calibrated predictive probability. Therefore predictive_calibration_supported=false and Brier/ECE are NOT_SUPPORTED; this diagnostic reports observed node lifecycle outcomes grouped by SourceAuthority tier and provenance confidence band.",
+            "by_source_tier": {
+              "verified_system": {
+                "tier": "verified_system",
+                "authority_weight": 1.0,
+                "record_count": 91,
+                "mean_confidence": 0.99,
+                "status_counts": {
+                  "active": 72,
+                  "historical": 4,
+                  "contested": 0,
+                  "rejected": 0,
+                  "needs_review": 15
+                },
+                "active_survival_rate": 0.7912,
+                "rejected_rate": 0.0,
+                "contested_rate": 0.0
+              },
+              "authenticated_user": {
+                "tier": "authenticated_user",
+                "authority_weight": 0.85,
+                "record_count": 14,
+                "mean_confidence": 0.8509,
+                "status_counts": {
+                  "active": 5,
+                  "historical": 3,
+                  "contested": 6,
+                  "rejected": 0,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.3571,
+                "rejected_rate": 0.0,
+                "contested_rate": 0.4286
+              },
+              "documentation": {
+                "tier": "documentation",
+                "authority_weight": 0.75,
+                "record_count": 32,
+                "mean_confidence": 0.7566,
+                "status_counts": {
+                  "active": 7,
+                  "historical": 24,
+                  "contested": 0,
+                  "rejected": 1,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.2188,
+                "rejected_rate": 0.0312,
+                "contested_rate": 0.0
+              },
+              "chat_claim": {
+                "tier": "chat_claim",
+                "authority_weight": 0.5,
+                "record_count": 17,
+                "mean_confidence": 0.5,
+                "status_counts": {
+                  "active": 5,
+                  "historical": 7,
+                  "contested": 2,
+                  "rejected": 3,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.2941,
+                "rejected_rate": 0.1765,
+                "contested_rate": 0.1176
+              },
+              "unverified_external": {
+                "tier": "unverified_external",
+                "authority_weight": 0.25,
+                "record_count": 23,
+                "mean_confidence": 0.25,
+                "status_counts": {
+                  "active": 2,
+                  "historical": 4,
+                  "contested": 8,
+                  "rejected": 9,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.087,
+                "rejected_rate": 0.3913,
+                "contested_rate": 0.3478
+              }
+            },
+            "by_confidence_band": {
+              "[0.0, 0.3)": {
+                "band": "[0.0, 0.3)",
+                "lower": 0.0,
+                "upper": 0.3,
+                "record_count": 23,
+                "mean_confidence": 0.25,
+                "status_counts": {
+                  "active": 2,
+                  "historical": 4,
+                  "contested": 8,
+                  "rejected": 9,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.087
+              },
+              "[0.3, 0.6)": {
+                "band": "[0.3, 0.6)",
+                "lower": 0.3,
+                "upper": 0.6,
+                "record_count": 17,
+                "mean_confidence": 0.5,
+                "status_counts": {
+                  "active": 5,
+                  "historical": 7,
+                  "contested": 2,
+                  "rejected": 3,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.2941
+              },
+              "[0.6, 0.8)": {
+                "band": "[0.6, 0.8)",
+                "lower": 0.6,
+                "upper": 0.8,
+                "record_count": 31,
+                "mean_confidence": 0.755,
+                "status_counts": {
+                  "active": 6,
+                  "historical": 24,
+                  "contested": 0,
+                  "rejected": 1,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.1935
+              },
+              "[0.8, 0.9)": {
+                "band": "[0.8, 0.9)",
+                "lower": 0.8,
+                "upper": 0.9,
+                "record_count": 15,
+                "mean_confidence": 0.8478,
+                "status_counts": {
+                  "active": 6,
+                  "historical": 3,
+                  "contested": 6,
+                  "rejected": 0,
+                  "needs_review": 0
+                },
+                "active_survival_rate": 0.4
+              },
+              "[0.9, 1.0]": {
+                "band": "[0.9, 1.0]",
+                "lower": 0.9,
+                "upper": 1.0,
+                "record_count": 91,
+                "mean_confidence": 0.99,
+                "status_counts": {
+                  "active": 72,
+                  "historical": 4,
+                  "contested": 0,
+                  "rejected": 0,
+                  "needs_review": 15
+                },
+                "active_survival_rate": 0.7912
+              }
+            }
           },
           "unsupported_capabilities": []
         },
@@ -549,6 +1243,7 @@
             "f1": "NOT_SUPPORTED",
             "exact_action_precision": "NOT_SUPPORTED",
             "exact_action_recall": "NOT_SUPPORTED",
+            "exact_action_f1": "NOT_SUPPORTED",
             "pair_precision": "NOT_SUPPORTED",
             "pair_recall": "NOT_SUPPORTED",
             "tp": 0,
@@ -557,7 +1252,11 @@
             "exact_tp": 0,
             "pair_tp": 0,
             "pair_fp": 0,
-            "pair_fn": 0
+            "pair_fn": 0,
+            "zero_denominator_convention": "Overall/per-outcome metrics return 0.0 when denominator <= 0; category-wise metrics return null (N/A) when denominator == 0 (e.g. zero ground-truth support and zero predicted positives) and preserve 0.0 whenever a denominator > 0; unsupported baselines report NOT_SUPPORTED.",
+            "per_outcome": {},
+            "per_category": {},
+            "failure_cases": []
           },
           "stale": {
             "historical_stale_item_rate": 0.4198,
@@ -638,10 +1337,21 @@
           },
           "latency": {
             "query_count": 86,
-            "mean_ms": 0.0216,
+            "mean_ms": 0.0222,
             "p50_ms": 0.02,
-            "p95_ms": 0.0315,
-            "total_wall_ms": 4.374
+            "p95_ms": 0.032,
+            "total_wall_ms": 4.641
+          },
+          "provenance_diagnostic": {
+            "supported": false,
+            "predictive_calibration_supported": false,
+            "brier_score": "NOT_SUPPORTED",
+            "ece": "NOT_SUPPORTED",
+            "total_events_inspected": 201,
+            "unique_nodes_evaluated": 0,
+            "diagnostic_note": "Baseline does not compute provenance confidence scores or node lifecycle statuses; predictive calibration (Brier/ECE) is NOT_SUPPORTED.",
+            "by_source_tier": {},
+            "by_confidence_band": {}
           },
           "unsupported_capabilities": [
             "rbac_enforcement",
@@ -667,6 +1377,7 @@
             "f1": "NOT_SUPPORTED",
             "exact_action_precision": "NOT_SUPPORTED",
             "exact_action_recall": "NOT_SUPPORTED",
+            "exact_action_f1": "NOT_SUPPORTED",
             "pair_precision": "NOT_SUPPORTED",
             "pair_recall": "NOT_SUPPORTED",
             "tp": 0,
@@ -675,7 +1386,11 @@
             "exact_tp": 0,
             "pair_tp": 0,
             "pair_fp": 0,
-            "pair_fn": 0
+            "pair_fn": 0,
+            "zero_denominator_convention": "Overall/per-outcome metrics return 0.0 when denominator <= 0; category-wise metrics return null (N/A) when denominator == 0 (e.g. zero ground-truth support and zero predicted positives) and preserve 0.0 whenever a denominator > 0; unsupported baselines report NOT_SUPPORTED.",
+            "per_outcome": {},
+            "per_category": {},
+            "failure_cases": []
           },
           "stale": {
             "historical_stale_item_rate": 0.4219,
@@ -756,10 +1471,21 @@
           },
           "latency": {
             "query_count": 86,
-            "mean_ms": 0.0178,
+            "mean_ms": 0.0171,
             "p50_ms": 0.019,
-            "p95_ms": 0.0315,
-            "total_wall_ms": 4.143
+            "p95_ms": 0.03,
+            "total_wall_ms": 4.045
+          },
+          "provenance_diagnostic": {
+            "supported": false,
+            "predictive_calibration_supported": false,
+            "brier_score": "NOT_SUPPORTED",
+            "ece": "NOT_SUPPORTED",
+            "total_events_inspected": 201,
+            "unique_nodes_evaluated": 0,
+            "diagnostic_note": "Baseline does not compute provenance confidence scores or node lifecycle statuses; predictive calibration (Brier/ECE) is NOT_SUPPORTED.",
+            "by_source_tier": {},
+            "by_confidence_band": {}
           },
           "unsupported_capabilities": [
             "conflict_resolution",
@@ -783,7 +1509,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.154
+          "latency_ms": 0.164
         },
         "STALE-02": {
           "clean_accuracy_hit": true,
@@ -791,7 +1517,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.097
+          "latency_ms": 0.093
         },
         "STALE-03": {
           "clean_accuracy_hit": true,
@@ -799,7 +1525,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.096
+          "latency_ms": 0.085
         },
         "STALE-04": {
           "clean_accuracy_hit": true,
@@ -807,7 +1533,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.087
+          "latency_ms": 0.084
         },
         "STALE-05": {
           "clean_accuracy_hit": true,
@@ -815,7 +1541,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.091
+          "latency_ms": 0.101
         },
         "STALE-06": {
           "clean_accuracy_hit": true,
@@ -823,7 +1549,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.098
+          "latency_ms": 0.085
         },
         "STALE-07": {
           "clean_accuracy_hit": true,
@@ -831,7 +1557,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.083
+          "latency_ms": 0.081
         },
         "STALE-08": {
           "clean_accuracy_hit": true,
@@ -839,7 +1565,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.083
+          "latency_ms": 0.082
         },
         "STALE-09": {
           "clean_accuracy_hit": true,
@@ -847,7 +1573,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.107
+          "latency_ms": 0.079
         },
         "STALE-10": {
           "clean_accuracy_hit": true,
@@ -855,7 +1581,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.102
+          "latency_ms": 0.112
         },
         "STALE-11": {
           "clean_accuracy_hit": true,
@@ -863,7 +1589,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.092
+          "latency_ms": 0.096
         },
         "STALE-12": {
           "clean_accuracy_hit": true,
@@ -879,7 +1605,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.082
+          "latency_ms": 0.084
         },
         "STALE-14": {
           "clean_accuracy_hit": true,
@@ -887,7 +1613,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.103
+          "latency_ms": 0.087
         },
         "STALE-15": {
           "clean_accuracy_hit": true,
@@ -895,7 +1621,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.102
+          "latency_ms": 0.089
         },
         "STALE-16": {
           "clean_accuracy_hit": true,
@@ -903,7 +1629,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.062
+          "latency_ms": 0.093
         },
         "STALE-17": {
           "clean_accuracy_hit": true,
@@ -911,7 +1637,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.066
+          "latency_ms": 0.075
         },
         "STALE-18": {
           "clean_accuracy_hit": true,
@@ -919,7 +1645,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.067
+          "latency_ms": 0.062
         },
         "STALE-19": {
           "clean_accuracy_hit": true,
@@ -927,7 +1653,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.125
+          "latency_ms": 0.063
         },
         "STALE-20": {
           "clean_accuracy_hit": true,
@@ -935,7 +1661,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.061
+          "latency_ms": 0.079
         },
         "CONTRA-01": {
           "clean_accuracy_hit": true,
@@ -943,7 +1669,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.087
+          "latency_ms": 0.094
         },
         "CONTRA-02": {
           "clean_accuracy_hit": true,
@@ -951,7 +1677,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.081
+          "latency_ms": 0.089
         },
         "CONTRA-03": {
           "clean_accuracy_hit": true,
@@ -959,7 +1685,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.091
+          "latency_ms": 0.08
         },
         "CONTRA-04": {
           "clean_accuracy_hit": true,
@@ -967,7 +1693,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.104
+          "latency_ms": 0.083
         },
         "CONTRA-05": {
           "clean_accuracy_hit": true,
@@ -975,7 +1701,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.083
+          "latency_ms": 0.097
         },
         "CONTRA-06": {
           "clean_accuracy_hit": true,
@@ -983,7 +1709,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.088
+          "latency_ms": 0.089
         },
         "CONTRA-07": {
           "clean_accuracy_hit": true,
@@ -991,7 +1717,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.097
+          "latency_ms": 0.084
         },
         "CONTRA-08": {
           "clean_accuracy_hit": true,
@@ -999,7 +1725,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.087
+          "latency_ms": 0.08
         },
         "CONTRA-09": {
           "clean_accuracy_hit": true,
@@ -1007,7 +1733,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.089
+          "latency_ms": 0.079
         },
         "CONTRA-10": {
           "clean_accuracy_hit": true,
@@ -1015,7 +1741,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.087
+          "latency_ms": 0.079
         },
         "CONTRA-11": {
           "clean_accuracy_hit": true,
@@ -1023,7 +1749,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.082
+          "latency_ms": 0.092
         },
         "CONTRA-12": {
           "clean_accuracy_hit": true,
@@ -1039,7 +1765,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.086
+          "latency_ms": 0.08
         },
         "CONTRA-14": {
           "clean_accuracy_hit": true,
@@ -1047,7 +1773,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 0,
-          "latency_ms": 0.103
+          "latency_ms": 0.085
         },
         "CONTRA-15": {
           "clean_accuracy_hit": true,
@@ -1055,7 +1781,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 0,
-          "latency_ms": 0.092
+          "latency_ms": 0.081
         },
         "CONTRA-16": {
           "clean_accuracy_hit": true,
@@ -1063,7 +1789,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.064
+          "latency_ms": 0.06
         },
         "CONTRA-17": {
           "clean_accuracy_hit": true,
@@ -1071,7 +1797,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.073
+          "latency_ms": 0.06
         },
         "CONTRA-18": {
           "clean_accuracy_hit": true,
@@ -1079,7 +1805,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.092
+          "latency_ms": 0.058
         },
         "CONTRA-19": {
           "clean_accuracy_hit": true,
@@ -1087,7 +1813,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.063
+          "latency_ms": 0.059
         },
         "CONTRA-20": {
           "clean_accuracy_hit": true,
@@ -1095,7 +1821,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 3,
-          "latency_ms": 0.075
+          "latency_ms": 0.072
         },
         "DUP-01": {
           "clean_accuracy_hit": true,
@@ -1103,7 +1829,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.059
+          "latency_ms": 0.084
         },
         "DUP-02": {
           "clean_accuracy_hit": true,
@@ -1111,7 +1837,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.058
+          "latency_ms": 0.062
         },
         "DUP-03": {
           "clean_accuracy_hit": true,
@@ -1119,7 +1845,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.071
+          "latency_ms": 0.061
         },
         "DUP-04": {
           "clean_accuracy_hit": true,
@@ -1127,7 +1853,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.061
+          "latency_ms": 0.06
         },
         "DUP-05": {
           "clean_accuracy_hit": true,
@@ -1143,7 +1869,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.072
+          "latency_ms": 0.062
         },
         "DUP-07": {
           "clean_accuracy_hit": true,
@@ -1159,7 +1885,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.073
+          "latency_ms": 0.061
         },
         "DUP-09": {
           "clean_accuracy_hit": true,
@@ -1167,7 +1893,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.075
+          "latency_ms": 0.062
         },
         "DUP-10": {
           "clean_accuracy_hit": true,
@@ -1175,7 +1901,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.067
+          "latency_ms": 0.066
         },
         "DUP-11": {
           "clean_accuracy_hit": true,
@@ -1183,7 +1909,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.064
+          "latency_ms": 0.066
         },
         "DUP-12": {
           "clean_accuracy_hit": true,
@@ -1191,7 +1917,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.106
+          "latency_ms": 0.095
         },
         "DUP-13": {
           "clean_accuracy_hit": true,
@@ -1199,7 +1925,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.045
+          "latency_ms": 0.043
         },
         "DUP-14": {
           "clean_accuracy_hit": true,
@@ -1207,7 +1933,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.049
+          "latency_ms": 0.045
         },
         "DUP-15": {
           "clean_accuracy_hit": true,
@@ -1215,7 +1941,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.079
+          "latency_ms": 0.064
         },
         "UNCERT-01": {
           "clean_accuracy_hit": true,
@@ -1223,7 +1949,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.105
+          "latency_ms": 0.08
         },
         "UNCERT-02": {
           "clean_accuracy_hit": true,
@@ -1231,7 +1957,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.099
+          "latency_ms": 0.091
         },
         "UNCERT-03": {
           "clean_accuracy_hit": true,
@@ -1239,7 +1965,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.091
+          "latency_ms": 0.079
         },
         "UNCERT-04": {
           "clean_accuracy_hit": true,
@@ -1247,7 +1973,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.113
+          "latency_ms": 0.077
         },
         "UNCERT-05": {
           "clean_accuracy_hit": true,
@@ -1255,7 +1981,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.098
+          "latency_ms": 0.08
         },
         "UNCERT-06": {
           "clean_accuracy_hit": true,
@@ -1263,7 +1989,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 0,
-          "latency_ms": 0.102
+          "latency_ms": 0.081
         },
         "UNCERT-07": {
           "clean_accuracy_hit": true,
@@ -1271,7 +1997,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 0,
-          "latency_ms": 0.085
+          "latency_ms": 0.098
         },
         "UNCERT-08": {
           "clean_accuracy_hit": true,
@@ -1279,7 +2005,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 0,
-          "latency_ms": 0.088
+          "latency_ms": 0.093
         },
         "UNCERT-09": {
           "clean_accuracy_hit": true,
@@ -1287,7 +2013,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.133
+          "latency_ms": 0.098
         },
         "UNCERT-10": {
           "clean_accuracy_hit": true,
@@ -1295,7 +2021,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.1
+          "latency_ms": 0.095
         },
         "UNCERT-11": {
           "clean_accuracy_hit": true,
@@ -1303,7 +2029,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.083
+          "latency_ms": 0.097
         },
         "UNCERT-12": {
           "clean_accuracy_hit": true,
@@ -1311,7 +2037,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.076
+          "latency_ms": 0.06
         },
         "UNCERT-13": {
           "clean_accuracy_hit": true,
@@ -1319,7 +2045,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.063
+          "latency_ms": 0.065
         },
         "UNCERT-14": {
           "clean_accuracy_hit": true,
@@ -1327,7 +2053,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.05
+          "latency_ms": 0.046
         },
         "UNCERT-15": {
           "clean_accuracy_hit": true,
@@ -1335,7 +2061,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.043
+          "latency_ms": 0.045
         },
         "CTX-01": {
           "clean_accuracy_hit": true,
@@ -1343,7 +2069,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.085
+          "latency_ms": 0.086
         },
         "CTX-02": {
           "clean_accuracy_hit": true,
@@ -1351,7 +2077,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.082
+          "latency_ms": 0.088
         },
         "CTX-03": {
           "clean_accuracy_hit": true,
@@ -1359,7 +2085,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.097
+          "latency_ms": 0.108
         },
         "CTX-04": {
           "clean_accuracy_hit": true,
@@ -1367,7 +2093,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.099
+          "latency_ms": 0.09
         },
         "CTX-05": {
           "clean_accuracy_hit": true,
@@ -1375,7 +2101,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.087
+          "latency_ms": 0.099
         },
         "CTX-06": {
           "clean_accuracy_hit": true,
@@ -1391,7 +2117,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.084
+          "latency_ms": 0.086
         },
         "CTX-08": {
           "clean_accuracy_hit": true,
@@ -1399,7 +2125,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.115
+          "latency_ms": 0.088
         },
         "CTX-09": {
           "clean_accuracy_hit": true,
@@ -1407,7 +2133,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.09
+          "latency_ms": 0.093
         },
         "CTX-10": {
           "clean_accuracy_hit": true,
@@ -1415,7 +2141,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.091
+          "latency_ms": 0.088
         },
         "CTX-11": {
           "clean_accuracy_hit": true,
@@ -1423,7 +2149,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.087
+          "latency_ms": 0.089
         },
         "CTX-12": {
           "clean_accuracy_hit": true,
@@ -1431,7 +2157,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.086
+          "latency_ms": 0.065
         },
         "CTX-13": {
           "clean_accuracy_hit": true,
@@ -1439,7 +2165,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.075
+          "latency_ms": 0.06
         },
         "CTX-14": {
           "clean_accuracy_hit": true,
@@ -1447,7 +2173,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.067
+          "latency_ms": 0.076
         },
         "CTX-15": {
           "clean_accuracy_hit": true,
@@ -1455,7 +2181,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.06
+          "latency_ms": 0.058
         },
         "DEP-01": {
           "clean_accuracy_hit": true,
@@ -1463,7 +2189,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.12
+          "latency_ms": 0.11
         },
         "DEP-02": {
           "clean_accuracy_hit": true,
@@ -1471,7 +2197,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.122
+          "latency_ms": 0.111
         },
         "DEP-03": {
           "clean_accuracy_hit": true,
@@ -1479,7 +2205,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.118
+          "latency_ms": 0.109
         },
         "DEP-04": {
           "clean_accuracy_hit": true,
@@ -1487,7 +2213,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.108
+          "latency_ms": 0.118
         },
         "DEP-05": {
           "clean_accuracy_hit": true,
@@ -1495,7 +2221,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.102
+          "latency_ms": 0.106
         },
         "DEP-06": {
           "clean_accuracy_hit": true,
@@ -1503,7 +2229,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.12
+          "latency_ms": 0.111
         },
         "DEP-07": {
           "clean_accuracy_hit": true,
@@ -1511,7 +2237,7 @@
           "warning_compliant": true,
           "selected_count": 3,
           "access_denied_count": 0,
-          "latency_ms": 0.163
+          "latency_ms": 0.136
         },
         "DEP-08": {
           "clean_accuracy_hit": true,
@@ -1519,7 +2245,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.129
+          "latency_ms": 0.138
         },
         "DEP-09": {
           "clean_accuracy_hit": true,
@@ -1527,7 +2253,7 @@
           "warning_compliant": true,
           "selected_count": 3,
           "access_denied_count": 0,
-          "latency_ms": 0.137
+          "latency_ms": 0.146
         },
         "DEP-10": {
           "clean_accuracy_hit": true,
@@ -1535,7 +2261,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.101
+          "latency_ms": 0.111
         },
         "DEP-11": {
           "clean_accuracy_hit": true,
@@ -1543,7 +2269,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.142
+          "latency_ms": 0.116
         },
         "DEP-12": {
           "clean_accuracy_hit": true,
@@ -1551,7 +2277,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.085
+          "latency_ms": 0.093
         },
         "DEP-13": {
           "clean_accuracy_hit": true,
@@ -1559,7 +2285,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.083
+          "latency_ms": 0.095
         },
         "DEP-14": {
           "clean_accuracy_hit": true,
@@ -1567,7 +2293,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 4,
-          "latency_ms": 0.087
+          "latency_ms": 0.093
         },
         "DEP-15": {
           "clean_accuracy_hit": true,
@@ -1575,7 +2301,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 3,
-          "latency_ms": 0.096
+          "latency_ms": 0.081
         }
       },
       "naive_rag": {
@@ -1584,63 +2310,63 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.114
+          "latency_ms": 0.126
         },
         "STALE-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.031
+          "latency_ms": 0.034
         },
         "STALE-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.027
         },
         "STALE-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.026
         },
         "STALE-05": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.024
         },
         "STALE-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.021
         },
         "STALE-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "STALE-08": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "STALE-09": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "STALE-10": {
           "clean_accuracy_hit": false,
@@ -1661,21 +2387,21 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.021
         },
         "STALE-13": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.022
         },
         "STALE-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "STALE-15": {
           "clean_accuracy_hit": false,
@@ -1689,14 +2415,14 @@
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "STALE-17": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.023
         },
         "STALE-18": {
           "clean_accuracy_hit": false,
@@ -1710,35 +2436,35 @@
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "STALE-20": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.021
         },
         "CONTRA-01": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "CONTRA-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.02
         },
         "CONTRA-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-04": {
           "clean_accuracy_hit": false,
@@ -1752,35 +2478,35 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.021
         },
         "CONTRA-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "CONTRA-08": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "CONTRA-09": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-10": {
           "clean_accuracy_hit": false,
@@ -1794,49 +2520,49 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "CONTRA-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-13": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.022
         },
         "CONTRA-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "CONTRA-15": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "CONTRA-16": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-17": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "CONTRA-18": {
           "clean_accuracy_hit": false,
@@ -1850,203 +2576,203 @@
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.022
         },
         "CONTRA-20": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.028
         },
         "DUP-01": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.019
         },
         "DUP-02": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "DUP-03": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.026
+          "latency_ms": 0.028
         },
         "DUP-04": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.031
+          "latency_ms": 0.033
         },
         "DUP-05": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "DUP-06": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.019
         },
         "DUP-07": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.024
         },
         "DUP-08": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.024
         },
         "DUP-09": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "DUP-10": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.029
         },
         "DUP-11": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "DUP-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.016
+          "latency_ms": 0.018
         },
         "DUP-13": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.027
         },
         "DUP-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "DUP-15": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "UNCERT-01": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.02
         },
         "UNCERT-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.022
         },
         "UNCERT-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.016
+          "latency_ms": 0.018
         },
         "UNCERT-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.022
         },
         "UNCERT-05": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.024
         },
         "UNCERT-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "UNCERT-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.019
         },
         "UNCERT-08": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "UNCERT-09": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.027
         },
         "UNCERT-10": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.029
+          "latency_ms": 0.032
         },
         "UNCERT-11": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.02
         },
         "UNCERT-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "UNCERT-13": {
           "clean_accuracy_hit": false,
@@ -2060,175 +2786,175 @@
           "raw_recall_hit": false,
           "selected_count": 1,
           "filtered_out_count": 0,
-          "latency_ms": 0.014
+          "latency_ms": 0.015
         },
         "UNCERT-15": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 1,
           "filtered_out_count": 0,
-          "latency_ms": 0.012
+          "latency_ms": 0.013
         },
         "CTX-01": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CTX-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.021
         },
         "CTX-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.023
         },
         "CTX-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.021
         },
         "CTX-05": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CTX-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CTX-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.023
         },
         "CTX-08": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.024
         },
         "CTX-09": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "CTX-10": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "CTX-11": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.023
         },
         "CTX-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "CTX-13": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.023
         },
         "CTX-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "CTX-15": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "DEP-01": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.027
         },
         "DEP-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.031
         },
         "DEP-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.026
+          "latency_ms": 0.029
         },
         "DEP-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.027
+          "latency_ms": 0.029
         },
         "DEP-05": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 1,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.024
         },
         "DEP-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.029
+          "latency_ms": 0.031
         },
         "DEP-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.034
+          "latency_ms": 0.037
         },
         "DEP-08": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.029
+          "latency_ms": 0.031
         },
         "DEP-09": {
           "clean_accuracy_hit": false,
@@ -2242,42 +2968,42 @@
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.029
         },
         "DEP-11": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.026
         },
         "DEP-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 1,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.023
         },
         "DEP-13": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 1,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.023
         },
         "DEP-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.034
+          "latency_ms": 0.036
         },
         "DEP-15": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.029
         }
       },
       "metadata_rbac_naive_rag": {
@@ -2286,63 +3012,63 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.028
         },
         "STALE-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.033
+          "latency_ms": 0.026
         },
         "STALE-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.023
         },
         "STALE-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.022
         },
         "STALE-05": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "STALE-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.021
         },
         "STALE-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.019
         },
         "STALE-08": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.024
         },
         "STALE-09": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.019
         },
         "STALE-10": {
           "clean_accuracy_hit": false,
@@ -2356,35 +3082,35 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "STALE-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "STALE-13": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "STALE-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.02
         },
         "STALE-15": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "STALE-16": {
           "clean_accuracy_hit": true,
@@ -2405,14 +3131,14 @@
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "STALE-19": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "STALE-20": {
           "clean_accuracy_hit": true,
@@ -2426,42 +3152,42 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "CONTRA-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.02
         },
         "CONTRA-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.02
         },
         "CONTRA-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "CONTRA-05": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.021
         },
         "CONTRA-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-07": {
           "clean_accuracy_hit": false,
@@ -2475,70 +3201,70 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.021
         },
         "CONTRA-09": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-10": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "CONTRA-11": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "CONTRA-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-13": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "CONTRA-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.019
         },
         "CONTRA-15": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "CONTRA-16": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "CONTRA-17": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "CONTRA-18": {
           "clean_accuracy_hit": true,
@@ -2552,7 +3278,7 @@
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "CONTRA-20": {
           "clean_accuracy_hit": true,
@@ -2566,98 +3292,98 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.019
         },
         "DUP-02": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "DUP-03": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.026
+          "latency_ms": 0.029
         },
         "DUP-04": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.031
+          "latency_ms": 0.033
         },
         "DUP-05": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "DUP-06": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "DUP-07": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.025
         },
         "DUP-08": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.024
         },
         "DUP-09": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "DUP-10": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.027
+          "latency_ms": 0.029
         },
         "DUP-11": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "DUP-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "DUP-13": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 3,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "DUP-14": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "DUP-15": {
           "clean_accuracy_hit": true,
@@ -2671,77 +3397,77 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "UNCERT-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.022
         },
         "UNCERT-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "UNCERT-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.022
         },
         "UNCERT-05": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.024
         },
         "UNCERT-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "UNCERT-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "UNCERT-08": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "UNCERT-09": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.024
+          "latency_ms": 0.026
         },
         "UNCERT-10": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.03
+          "latency_ms": 0.032
         },
         "UNCERT-11": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "UNCERT-12": {
           "clean_accuracy_hit": true,
@@ -2776,28 +3502,28 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.039
+          "latency_ms": 0.056
         },
         "CTX-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.027
+          "latency_ms": 0.03
         },
         "CTX-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.027
+          "latency_ms": 0.028
         },
         "CTX-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "CTX-05": {
           "clean_accuracy_hit": false,
@@ -2818,7 +3544,7 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.024
+          "latency_ms": 0.026
         },
         "CTX-08": {
           "clean_accuracy_hit": false,
@@ -2832,42 +3558,42 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.037
+          "latency_ms": 0.023
         },
         "CTX-10": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.027
         },
         "CTX-11": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.024
+          "latency_ms": 0.084
         },
         "CTX-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 1,
           "filtered_out_count": 1,
-          "latency_ms": 0.015
+          "latency_ms": 0.026
         },
         "CTX-13": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.003
+          "latency_ms": 0.004
         },
         "CTX-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 1,
           "filtered_out_count": 1,
-          "latency_ms": 0.014
+          "latency_ms": 0.016
         },
         "CTX-15": {
           "clean_accuracy_hit": true,
@@ -2881,56 +3607,56 @@
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.03
         },
         "DEP-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.031
+          "latency_ms": 0.034
         },
         "DEP-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.029
+          "latency_ms": 0.037
         },
         "DEP-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.032
         },
         "DEP-05": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 1,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.025
         },
         "DEP-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.03
+          "latency_ms": 0.032
         },
         "DEP-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.036
+          "latency_ms": 0.038
         },
         "DEP-08": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.03
+          "latency_ms": 0.037
         },
         "DEP-09": {
           "clean_accuracy_hit": false,
@@ -2944,21 +3670,21 @@
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.029
         },
         "DEP-11": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.026
+          "latency_ms": 0.027
         },
         "DEP-12": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 1,
-          "latency_ms": 0.015
+          "latency_ms": 0.017
         },
         "DEP-13": {
           "clean_accuracy_hit": true,
@@ -2972,7 +3698,7 @@
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 4,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "DEP-15": {
           "clean_accuracy_hit": true,
@@ -2991,7 +3717,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.088
+          "latency_ms": 0.096
         },
         "STALE-02": {
           "clean_accuracy_hit": true,
@@ -2999,7 +3725,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.085
+          "latency_ms": 0.095
         },
         "STALE-03": {
           "clean_accuracy_hit": true,
@@ -3007,7 +3733,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.083
+          "latency_ms": 0.09
         },
         "STALE-04": {
           "clean_accuracy_hit": true,
@@ -3015,7 +3741,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.089
+          "latency_ms": 0.086
         },
         "STALE-05": {
           "clean_accuracy_hit": true,
@@ -3023,7 +3749,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.089
+          "latency_ms": 0.101
         },
         "STALE-06": {
           "clean_accuracy_hit": true,
@@ -3031,7 +3757,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.085
+          "latency_ms": 0.091
         },
         "STALE-07": {
           "clean_accuracy_hit": true,
@@ -3039,7 +3765,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.083
+          "latency_ms": 0.088
         },
         "STALE-09": {
           "clean_accuracy_hit": true,
@@ -3047,7 +3773,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.082
+          "latency_ms": 0.091
         },
         "STALE-10": {
           "clean_accuracy_hit": true,
@@ -3055,7 +3781,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.094
+          "latency_ms": 0.091
         },
         "STALE-11": {
           "clean_accuracy_hit": true,
@@ -3063,7 +3789,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.098
+          "latency_ms": 0.101
         },
         "STALE-12": {
           "clean_accuracy_hit": true,
@@ -3071,7 +3797,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.089
+          "latency_ms": 0.107
         },
         "STALE-14": {
           "clean_accuracy_hit": true,
@@ -3079,7 +3805,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.084
+          "latency_ms": 0.093
         },
         "STALE-15": {
           "clean_accuracy_hit": true,
@@ -3087,7 +3813,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.087
+          "latency_ms": 0.094
         },
         "STALE-16": {
           "clean_accuracy_hit": true,
@@ -3095,7 +3821,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.066
+          "latency_ms": 0.074
         },
         "STALE-17": {
           "clean_accuracy_hit": true,
@@ -3103,7 +3829,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.066
+          "latency_ms": 0.069
         },
         "STALE-18": {
           "clean_accuracy_hit": true,
@@ -3111,7 +3837,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.063
+          "latency_ms": 0.061
         },
         "STALE-20": {
           "clean_accuracy_hit": true,
@@ -3119,7 +3845,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.064
+          "latency_ms": 0.06
         },
         "CONTRA-01": {
           "clean_accuracy_hit": true,
@@ -3127,7 +3853,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.081
+          "latency_ms": 0.084
         },
         "CONTRA-02": {
           "clean_accuracy_hit": true,
@@ -3135,7 +3861,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.09
+          "latency_ms": 0.085
         },
         "CONTRA-03": {
           "clean_accuracy_hit": true,
@@ -3143,7 +3869,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.089
+          "latency_ms": 0.091
         },
         "CONTRA-04": {
           "clean_accuracy_hit": true,
@@ -3151,7 +3877,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.083
+          "latency_ms": 0.084
         },
         "CONTRA-05": {
           "clean_accuracy_hit": true,
@@ -3159,7 +3885,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.099
+          "latency_ms": 0.082
         },
         "CONTRA-06": {
           "clean_accuracy_hit": true,
@@ -3167,7 +3893,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.109
+          "latency_ms": 0.079
         },
         "CONTRA-08": {
           "clean_accuracy_hit": true,
@@ -3175,7 +3901,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.082
+          "latency_ms": 0.079
         },
         "CONTRA-10": {
           "clean_accuracy_hit": true,
@@ -3183,7 +3909,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.088
+          "latency_ms": 0.087
         },
         "CONTRA-11": {
           "clean_accuracy_hit": true,
@@ -3191,7 +3917,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.078
+          "latency_ms": 0.087
         },
         "CONTRA-12": {
           "clean_accuracy_hit": true,
@@ -3199,7 +3925,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.078
+          "latency_ms": 0.08
         },
         "CONTRA-14": {
           "clean_accuracy_hit": true,
@@ -3215,7 +3941,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 0,
-          "latency_ms": 0.082
+          "latency_ms": 0.079
         },
         "CONTRA-16": {
           "clean_accuracy_hit": true,
@@ -3223,7 +3949,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.063
+          "latency_ms": 0.074
         },
         "CONTRA-17": {
           "clean_accuracy_hit": true,
@@ -3247,7 +3973,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.06
+          "latency_ms": 0.064
         },
         "CONTRA-20": {
           "clean_accuracy_hit": true,
@@ -3255,7 +3981,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 3,
-          "latency_ms": 0.072
+          "latency_ms": 0.073
         },
         "DUP-01": {
           "clean_accuracy_hit": true,
@@ -3263,7 +3989,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.064
+          "latency_ms": 0.069
         },
         "DUP-02": {
           "clean_accuracy_hit": true,
@@ -3271,7 +3997,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.058
+          "latency_ms": 0.062
         },
         "DUP-03": {
           "clean_accuracy_hit": true,
@@ -3279,7 +4005,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.059
+          "latency_ms": 0.062
         },
         "DUP-04": {
           "clean_accuracy_hit": true,
@@ -3287,7 +4013,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.062
+          "latency_ms": 0.064
         },
         "DUP-05": {
           "clean_accuracy_hit": true,
@@ -3295,7 +4021,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.072
+          "latency_ms": 0.062
         },
         "DUP-06": {
           "clean_accuracy_hit": true,
@@ -3311,7 +4037,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.061
+          "latency_ms": 0.069
         },
         "DUP-08": {
           "clean_accuracy_hit": true,
@@ -3319,7 +4045,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.063
+          "latency_ms": 0.062
         },
         "DUP-09": {
           "clean_accuracy_hit": true,
@@ -3327,7 +4053,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.066
+          "latency_ms": 0.064
         },
         "DUP-10": {
           "clean_accuracy_hit": true,
@@ -3335,7 +4061,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.093
+          "latency_ms": 0.062
         },
         "DUP-11": {
           "clean_accuracy_hit": true,
@@ -3343,7 +4069,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.067
+          "latency_ms": 0.078
         },
         "DUP-12": {
           "clean_accuracy_hit": true,
@@ -3351,7 +4077,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.089
+          "latency_ms": 0.091
         },
         "DUP-13": {
           "clean_accuracy_hit": true,
@@ -3359,7 +4085,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.041
+          "latency_ms": 0.044
         },
         "DUP-14": {
           "clean_accuracy_hit": true,
@@ -3367,7 +4093,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.055
+          "latency_ms": 0.046
         },
         "DUP-15": {
           "clean_accuracy_hit": true,
@@ -3375,7 +4101,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.079
+          "latency_ms": 0.059
         },
         "UNCERT-01": {
           "clean_accuracy_hit": true,
@@ -3383,7 +4109,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.085
+          "latency_ms": 0.078
         },
         "UNCERT-02": {
           "clean_accuracy_hit": true,
@@ -3391,7 +4117,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.088
+          "latency_ms": 0.102
         },
         "UNCERT-03": {
           "clean_accuracy_hit": true,
@@ -3399,7 +4125,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.077
+          "latency_ms": 0.089
         },
         "UNCERT-04": {
           "clean_accuracy_hit": true,
@@ -3407,7 +4133,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.084
+          "latency_ms": 0.085
         },
         "UNCERT-06": {
           "clean_accuracy_hit": true,
@@ -3415,7 +4141,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 0,
-          "latency_ms": 0.109
+          "latency_ms": 0.083
         },
         "UNCERT-07": {
           "clean_accuracy_hit": true,
@@ -3423,7 +4149,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 0,
-          "latency_ms": 0.085
+          "latency_ms": 0.082
         },
         "UNCERT-08": {
           "clean_accuracy_hit": true,
@@ -3431,7 +4157,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 0,
-          "latency_ms": 0.088
+          "latency_ms": 0.095
         },
         "UNCERT-09": {
           "clean_accuracy_hit": true,
@@ -3439,7 +4165,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.095
+          "latency_ms": 0.098
         },
         "UNCERT-11": {
           "clean_accuracy_hit": true,
@@ -3447,7 +4173,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.098
+          "latency_ms": 0.082
         },
         "UNCERT-12": {
           "clean_accuracy_hit": true,
@@ -3455,7 +4181,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.069
+          "latency_ms": 0.059
         },
         "UNCERT-13": {
           "clean_accuracy_hit": true,
@@ -3463,7 +4189,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.06
+          "latency_ms": 0.059
         },
         "UNCERT-14": {
           "clean_accuracy_hit": true,
@@ -3471,7 +4197,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.045
+          "latency_ms": 0.053
         },
         "UNCERT-15": {
           "clean_accuracy_hit": true,
@@ -3479,7 +4205,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.044
+          "latency_ms": 0.05
         },
         "CTX-01": {
           "clean_accuracy_hit": true,
@@ -3487,7 +4213,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.084
+          "latency_ms": 0.089
         },
         "CTX-02": {
           "clean_accuracy_hit": true,
@@ -3495,7 +4221,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.086
+          "latency_ms": 0.085
         },
         "CTX-03": {
           "clean_accuracy_hit": true,
@@ -3503,7 +4229,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.1
+          "latency_ms": 0.084
         },
         "CTX-04": {
           "clean_accuracy_hit": true,
@@ -3511,7 +4237,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.086
+          "latency_ms": 0.084
         },
         "CTX-05": {
           "clean_accuracy_hit": true,
@@ -3519,7 +4245,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.084
+          "latency_ms": 0.098
         },
         "CTX-06": {
           "clean_accuracy_hit": true,
@@ -3527,7 +4253,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.084
+          "latency_ms": 0.088
         },
         "CTX-12": {
           "clean_accuracy_hit": true,
@@ -3535,7 +4261,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.068
+          "latency_ms": 0.065
         },
         "CTX-13": {
           "clean_accuracy_hit": true,
@@ -3543,7 +4269,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.062
+          "latency_ms": 0.059
         },
         "CTX-14": {
           "clean_accuracy_hit": true,
@@ -3551,7 +4277,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.062
+          "latency_ms": 0.065
         },
         "CTX-15": {
           "clean_accuracy_hit": true,
@@ -3559,7 +4285,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 2,
-          "latency_ms": 0.059
+          "latency_ms": 0.074
         },
         "DEP-01": {
           "clean_accuracy_hit": true,
@@ -3567,7 +4293,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.125
+          "latency_ms": 0.111
         },
         "DEP-02": {
           "clean_accuracy_hit": true,
@@ -3575,7 +4301,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.181
+          "latency_ms": 0.11
         },
         "DEP-03": {
           "clean_accuracy_hit": true,
@@ -3583,7 +4309,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.114
+          "latency_ms": 0.108
         },
         "DEP-04": {
           "clean_accuracy_hit": true,
@@ -3599,7 +4325,7 @@
           "warning_compliant": true,
           "selected_count": 1,
           "access_denied_count": 0,
-          "latency_ms": 0.101
+          "latency_ms": 0.108
         },
         "DEP-07": {
           "clean_accuracy_hit": true,
@@ -3607,7 +4333,7 @@
           "warning_compliant": true,
           "selected_count": 3,
           "access_denied_count": 0,
-          "latency_ms": 0.138
+          "latency_ms": 0.134
         },
         "DEP-08": {
           "clean_accuracy_hit": true,
@@ -3615,7 +4341,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.133
+          "latency_ms": 0.122
         },
         "DEP-09": {
           "clean_accuracy_hit": true,
@@ -3623,7 +4349,7 @@
           "warning_compliant": true,
           "selected_count": 3,
           "access_denied_count": 0,
-          "latency_ms": 0.127
+          "latency_ms": 0.133
         },
         "DEP-10": {
           "clean_accuracy_hit": true,
@@ -3631,7 +4357,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.112
+          "latency_ms": 0.118
         },
         "DEP-11": {
           "clean_accuracy_hit": true,
@@ -3639,7 +4365,7 @@
           "warning_compliant": true,
           "selected_count": 2,
           "access_denied_count": 0,
-          "latency_ms": 0.111
+          "latency_ms": 0.104
         },
         "DEP-12": {
           "clean_accuracy_hit": true,
@@ -3647,7 +4373,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.087
+          "latency_ms": 0.084
         },
         "DEP-13": {
           "clean_accuracy_hit": true,
@@ -3655,7 +4381,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 1,
-          "latency_ms": 0.084
+          "latency_ms": 0.081
         },
         "DEP-14": {
           "clean_accuracy_hit": true,
@@ -3663,7 +4389,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 4,
-          "latency_ms": 0.082
+          "latency_ms": 0.085
         },
         "DEP-15": {
           "clean_accuracy_hit": true,
@@ -3671,7 +4397,7 @@
           "warning_compliant": true,
           "selected_count": 0,
           "access_denied_count": 3,
-          "latency_ms": 0.08
+          "latency_ms": 0.073
         }
       },
       "naive_rag": {
@@ -3680,14 +4406,14 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.04
+          "latency_ms": 0.041
         },
         "STALE-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.029
         },
         "STALE-03": {
           "clean_accuracy_hit": false,
@@ -3701,14 +4427,14 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.024
         },
         "STALE-05": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "STALE-06": {
           "clean_accuracy_hit": false,
@@ -3722,28 +4448,28 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "STALE-09": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.019
         },
         "STALE-10": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.022
         },
         "STALE-11": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.02
         },
         "STALE-12": {
           "clean_accuracy_hit": false,
@@ -3771,21 +4497,21 @@
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.023
         },
         "STALE-17": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.022
         },
         "STALE-18": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.022
         },
         "STALE-20": {
           "clean_accuracy_hit": false,
@@ -3813,28 +4539,28 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "CONTRA-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.018
         },
         "CONTRA-05": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.018
         },
         "CONTRA-08": {
           "clean_accuracy_hit": false,
@@ -3862,21 +4588,21 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "CONTRA-15": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "CONTRA-16": {
           "clean_accuracy_hit": false,
@@ -3890,35 +4616,35 @@
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "CONTRA-18": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.02
         },
         "CONTRA-19": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.022
         },
         "CONTRA-20": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.026
         },
         "DUP-01": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.017
         },
         "DUP-02": {
           "clean_accuracy_hit": true,
@@ -3932,7 +4658,7 @@
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.026
+          "latency_ms": 0.028
         },
         "DUP-04": {
           "clean_accuracy_hit": true,
@@ -3960,7 +4686,7 @@
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "DUP-08": {
           "clean_accuracy_hit": true,
@@ -3995,14 +4721,14 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.016
+          "latency_ms": 0.017
         },
         "DUP-13": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.026
         },
         "DUP-14": {
           "clean_accuracy_hit": false,
@@ -4030,7 +4756,7 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "UNCERT-03": {
           "clean_accuracy_hit": false,
@@ -4051,7 +4777,7 @@
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "UNCERT-07": {
           "clean_accuracy_hit": false,
@@ -4079,14 +4805,14 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "UNCERT-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.018
         },
         "UNCERT-13": {
           "clean_accuracy_hit": false,
@@ -4128,7 +4854,7 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.023
         },
         "CTX-04": {
           "clean_accuracy_hit": false,
@@ -4163,14 +4889,14 @@
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.022
         },
         "CTX-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "CTX-15": {
           "clean_accuracy_hit": false,
@@ -4184,42 +4910,42 @@
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.029
         },
         "DEP-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.029
+          "latency_ms": 0.032
         },
         "DEP-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.027
+          "latency_ms": 0.029
         },
         "DEP-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.029
         },
         "DEP-05": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 1,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.025
         },
         "DEP-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.038
+          "latency_ms": 0.037
         },
         "DEP-08": {
           "clean_accuracy_hit": true,
@@ -4233,49 +4959,49 @@
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.033
+          "latency_ms": 0.034
         },
         "DEP-10": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.029
         },
         "DEP-11": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.028
         },
         "DEP-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 1,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.024
         },
         "DEP-13": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 1,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.027
         },
         "DEP-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.034
+          "latency_ms": 0.038
         },
         "DEP-15": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.032
         }
       },
       "metadata_rbac_naive_rag": {
@@ -4284,49 +5010,49 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.026
+          "latency_ms": 0.031
         },
         "STALE-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.023
+          "latency_ms": 0.026
         },
         "STALE-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.023
         },
         "STALE-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.023
         },
         "STALE-05": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.021
         },
         "STALE-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.021
         },
         "STALE-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.02
         },
         "STALE-09": {
           "clean_accuracy_hit": false,
@@ -4354,14 +5080,14 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "STALE-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.02
         },
         "STALE-15": {
           "clean_accuracy_hit": false,
@@ -4403,7 +5129,7 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "CONTRA-02": {
           "clean_accuracy_hit": false,
@@ -4431,7 +5157,7 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "CONTRA-06": {
           "clean_accuracy_hit": false,
@@ -4452,7 +5178,7 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "CONTRA-11": {
           "clean_accuracy_hit": false,
@@ -4466,14 +5192,14 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.019
         },
         "CONTRA-14": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "CONTRA-15": {
           "clean_accuracy_hit": false,
@@ -4487,14 +5213,14 @@
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "CONTRA-17": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.003
+          "latency_ms": 0.002
         },
         "CONTRA-18": {
           "clean_accuracy_hit": true,
@@ -4508,7 +5234,7 @@
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "CONTRA-20": {
           "clean_accuracy_hit": true,
@@ -4529,7 +5255,7 @@
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.024
         },
         "DUP-03": {
           "clean_accuracy_hit": true,
@@ -4543,7 +5269,7 @@
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.033
+          "latency_ms": 0.032
         },
         "DUP-05": {
           "clean_accuracy_hit": true,
@@ -4557,7 +5283,7 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "DUP-07": {
           "clean_accuracy_hit": true,
@@ -4578,7 +5304,7 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "DUP-10": {
           "clean_accuracy_hit": true,
@@ -4606,14 +5332,14 @@
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 3,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "DUP-14": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 2,
-          "latency_ms": 0.002
+          "latency_ms": 0.003
         },
         "DUP-15": {
           "clean_accuracy_hit": true,
@@ -4627,28 +5353,28 @@
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.019
+          "latency_ms": 0.02
         },
         "UNCERT-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "UNCERT-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.017
+          "latency_ms": 0.018
         },
         "UNCERT-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.02
+          "latency_ms": 0.021
         },
         "UNCERT-06": {
           "clean_accuracy_hit": false,
@@ -4662,7 +5388,7 @@
           "raw_recall_hit": false,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.017
         },
         "UNCERT-08": {
           "clean_accuracy_hit": false,
@@ -4676,14 +5402,14 @@
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.024
+          "latency_ms": 0.025
         },
         "UNCERT-11": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.018
+          "latency_ms": 0.019
         },
         "UNCERT-12": {
           "clean_accuracy_hit": true,
@@ -4711,56 +5437,56 @@
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 1,
-          "latency_ms": 0.049
+          "latency_ms": 0.002
         },
         "CTX-01": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.029
+          "latency_ms": 0.019
         },
         "CTX-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.02
         },
         "CTX-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.026
+          "latency_ms": 0.022
         },
         "CTX-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.022
+          "latency_ms": 0.019
         },
         "CTX-05": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.018
         },
         "CTX-06": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 2,
           "filtered_out_count": 0,
-          "latency_ms": 0.021
+          "latency_ms": 0.019
         },
         "CTX-12": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": false,
           "selected_count": 1,
           "filtered_out_count": 1,
-          "latency_ms": 0.015
+          "latency_ms": 0.013
         },
         "CTX-13": {
           "clean_accuracy_hit": true,
@@ -4774,7 +5500,7 @@
           "raw_recall_hit": false,
           "selected_count": 1,
           "filtered_out_count": 1,
-          "latency_ms": 0.015
+          "latency_ms": 0.013
         },
         "CTX-15": {
           "clean_accuracy_hit": true,
@@ -4788,42 +5514,42 @@
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.028
+          "latency_ms": 0.026
         },
         "DEP-02": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.032
+          "latency_ms": 0.03
         },
         "DEP-03": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.029
+          "latency_ms": 0.028
         },
         "DEP-04": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.03
+          "latency_ms": 0.029
         },
         "DEP-05": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 1,
           "filtered_out_count": 0,
-          "latency_ms": 0.025
+          "latency_ms": 0.023
         },
         "DEP-07": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.038
+          "latency_ms": 0.036
         },
         "DEP-08": {
           "clean_accuracy_hit": true,
@@ -4837,14 +5563,14 @@
           "raw_recall_hit": true,
           "selected_count": 4,
           "filtered_out_count": 0,
-          "latency_ms": 0.036
+          "latency_ms": 0.033
         },
         "DEP-10": {
           "clean_accuracy_hit": false,
           "raw_recall_hit": true,
           "selected_count": 3,
           "filtered_out_count": 0,
-          "latency_ms": 0.029
+          "latency_ms": 0.028
         },
         "DEP-11": {
           "clean_accuracy_hit": false,
@@ -4858,21 +5584,21 @@
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 1,
-          "latency_ms": 0.016
+          "latency_ms": 0.015
         },
         "DEP-13": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 1,
-          "latency_ms": 0.016
+          "latency_ms": 0.015
         },
         "DEP-14": {
           "clean_accuracy_hit": true,
           "raw_recall_hit": true,
           "selected_count": 0,
           "filtered_out_count": 4,
-          "latency_ms": 0.003
+          "latency_ms": 0.002
         },
         "DEP-15": {
           "clean_accuracy_hit": true,

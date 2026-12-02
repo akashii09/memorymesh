@@ -13,7 +13,8 @@ Design guarantees:
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional, Union
+import math
+from typing import Any, Literal, Optional, Sequence, Union
 
 from pydantic import BaseModel, Field
 
@@ -21,8 +22,58 @@ NotSupported = Literal["NOT_SUPPORTED"]
 MetricValue = Union[float, NotSupported]
 
 
+class OutcomeConflictMetrics(BaseModel):
+    """Independent TP/FP/FN/Precision/Recall/F1 for a single resolution outcome."""
+
+    action: str
+    label: str
+    is_conflict_outcome: bool
+    support: int = 0
+    predicted_count: int = 0
+    tp: int = 0
+    fp: int = 0
+    fn: int = 0
+    precision: MetricValue
+    recall: MetricValue
+    f1: MetricValue
+
+
+class CategoryConflictMetrics(BaseModel):
+    """Conflict detection Precision/Recall/F1 aggregated within one scenario category."""
+
+    category: str
+    total_subsequent_events: int = 0
+    support: int = 0
+    predicted_positives: int = 0
+    tp: int = 0
+    fp: int = 0
+    fn: int = 0
+    exact_tp: int = 0
+    precision: Optional[MetricValue] = None
+    recall: Optional[MetricValue] = None
+    f1: Optional[MetricValue] = None
+
+
+class ConflictFailureCase(BaseModel):
+    """Detailed diagnostic record for an incorrect conflict or outcome prediction."""
+
+    scenario_id: str
+    event_id: str
+    category: Optional[str] = None
+    failure_type: Literal[
+        "false_positive",
+        "false_negative",
+        "resolution_mismatch",
+        "non_conflict_mismatch",
+    ]
+    ground_truth_conflict_label: str
+    expected_action: str
+    predicted_action: str
+    detail: str
+
+
 class ConflictMetrics(BaseModel):
-    """Event-level and pair-level conflict precision/recall metrics."""
+    """Event-level, pair-level, per-outcome, and per-category conflict metrics."""
 
     supported: bool
     precision: MetricValue
@@ -30,6 +81,7 @@ class ConflictMetrics(BaseModel):
     f1: MetricValue
     exact_action_precision: MetricValue
     exact_action_recall: MetricValue
+    exact_action_f1: MetricValue = 0.0
     pair_precision: MetricValue
     pair_recall: MetricValue
     tp: int = 0
@@ -39,6 +91,15 @@ class ConflictMetrics(BaseModel):
     pair_tp: int = 0
     pair_fp: int = 0
     pair_fn: int = 0
+    zero_denominator_convention: str = (
+        "Overall/per-outcome metrics return 0.0 when denominator <= 0; category-wise metrics "
+        "return null (N/A) when denominator == 0 (e.g. zero ground-truth support and zero "
+        "predicted positives) and preserve 0.0 whenever a denominator > 0; unsupported baselines "
+        "report NOT_SUPPORTED."
+    )
+    per_outcome: dict[str, OutcomeConflictMetrics] = Field(default_factory=dict)
+    per_category: dict[str, CategoryConflictMetrics] = Field(default_factory=dict)
+    failure_cases: list[ConflictFailureCase] = Field(default_factory=list)
 
 
 class StaleMetrics(BaseModel):
@@ -143,12 +204,15 @@ class EventExecutionRecord(BaseModel):
 
     scenario_id: str
     event_id: str
+    category: Optional[str] = None
+    source_type: Optional[str] = None
     is_initial: bool
     expected_action: str
     predicted_action: Optional[str] = None
     ground_truth_conflict_label: str
     expected_final_status: str
     actual_final_status: Optional[str] = None
+    provenance_confidence: Optional[float] = None
     mapped_record_id: str
     pair_conflict_candidate: bool = False
 
@@ -201,6 +265,89 @@ class RBACScenarioRecord(BaseModel):
     positive_control_warnings_ok: Optional[bool] = None
 
 
+class CalibrationSample(BaseModel):
+    """A genuine per-prediction probability paired with a binary correctness label."""
+
+    predicted_probability: float
+    is_correct: bool
+
+
+class ReliabilityBin(BaseModel):
+    """One calibration bin comparing mean predicted probability vs. observed accuracy."""
+
+    bin_index: int
+    lower: float
+    upper: float
+    closed_right: bool
+    range_label: str
+    count: int = 0
+    empty: bool = True
+    mean_confidence: Optional[float] = None
+    observed_accuracy: Optional[float] = None
+    abs_calibration_gap: Optional[float] = None
+    signed_gap: Optional[float] = None
+
+
+class CalibrationReport(BaseModel):
+    """Proper scoring & calibration report (Brier, ECE, and reliability bins)."""
+
+    predictive_calibration_supported: bool = True
+    sample_count: int = 0
+    num_bins: int = 10
+    brier_score: Optional[float] = None
+    ece: Optional[float] = None
+    mean_confidence: Optional[float] = None
+    observed_accuracy: Optional[float] = None
+    binning_scheme: str = "uniform_[0,1]_left_closed_right_open_except_final_closed"
+    zero_sample_convention: str = (
+        "Empty inputs yield sample_count=0 and None for aggregate metrics; "
+        "zero-sample bins carry empty=True and None for bin statistics."
+    )
+    bins: list[ReliabilityBin] = Field(default_factory=list)
+
+
+class ProvenanceTierSummary(BaseModel):
+    """Observed node lifecycle breakdown for one SourceAuthority tier."""
+
+    tier: str
+    authority_weight: float
+    record_count: int = 0
+    mean_confidence: Optional[float] = None
+    status_counts: dict[str, int] = Field(default_factory=dict)
+    active_survival_rate: Optional[float] = None
+    rejected_rate: Optional[float] = None
+    contested_rate: Optional[float] = None
+
+
+class ProvenanceBandSummary(BaseModel):
+    """Observed node lifecycle breakdown within a provenance-confidence band."""
+
+    band: str
+    lower: float
+    upper: float
+    record_count: int = 0
+    mean_confidence: Optional[float] = None
+    status_counts: dict[str, int] = Field(default_factory=dict)
+    active_survival_rate: Optional[float] = None
+
+
+class ProvenanceConfidenceDiagnostic(BaseModel):
+    """
+    Non-probabilistic diagnostic evaluating SourceAuthority and MemoryNode.confidence
+    against observed lifecycle outcomes. Explicitly marks Brier/ECE as NOT_SUPPORTED.
+    """
+
+    supported: bool
+    predictive_calibration_supported: bool = False
+    brier_score: NotSupported = "NOT_SUPPORTED"
+    ece: NotSupported = "NOT_SUPPORTED"
+    total_events_inspected: int = 0
+    unique_nodes_evaluated: int = 0
+    diagnostic_note: str
+    by_source_tier: dict[str, ProvenanceTierSummary] = Field(default_factory=dict)
+    by_confidence_band: dict[str, ProvenanceBandSummary] = Field(default_factory=dict)
+
+
 class SystemBenchmarkReport(BaseModel):
     """Aggregated benchmark metrics for one system on one execution track."""
 
@@ -216,6 +363,7 @@ class SystemBenchmarkReport(BaseModel):
     update: UpdateMetrics
     rbac: RBACMetrics
     latency: LatencyMetrics
+    provenance_diagnostic: Optional[ProvenanceConfidenceDiagnostic] = None
     unsupported_capabilities: list[str] = Field(default_factory=list)
 
 
@@ -251,6 +399,37 @@ class FullBenchmarkReport(BaseModel):
 
 CONFLICT_ACTIONS = frozenset({"supersede", "reject", "contest"})
 
+OUTCOME_DISPLAY_LABELS: dict[str, str] = {
+    "contest": "contradiction",
+    "supersede": "supersession",
+    "reject": "rejection",
+    "coexist": "coexistence",
+    "modify": "modification",
+    "merge": "merge_dedup",
+    "add_new": "add_new",
+}
+
+
+def _compute_f1_from_counts(tp: int, fp: int, fn: int) -> float:
+    """
+    Compute F1 = 2*TP / (2*TP + FP + FN) directly from counts.
+    Zero-denominator convention: returns 0.0 when 2*TP + FP + FN <= 0 (or TP == 0).
+    """
+    return safe_div(2 * tp, (2 * tp) + fp + fn)
+
+
+def _ground_truth_is_conflict(ev: EventExecutionRecord) -> bool:
+    """
+    Determine ground-truth binary conflict label for a subsequent event.
+    Uses explicit `ground_truth_conflict_label` ('conflict' / 'non_conflict') first,
+    falling back to `expected_action in CONFLICT_ACTIONS` only if label is 'not_applicable'.
+    """
+    if ev.ground_truth_conflict_label == "conflict":
+        return True
+    if ev.ground_truth_conflict_label == "non_conflict":
+        return False
+    return ev.expected_action in CONFLICT_ACTIONS
+
 
 def safe_div(numerator: float, denominator: float, default: float = 0.0) -> float:
     """Safely divide two numbers, returning `default` when denominator is zero."""
@@ -278,7 +457,13 @@ def compute_conflict_metrics(
     *,
     supported: bool,
 ) -> ConflictMetrics:
-    """Compute event-level and pair-level conflict precision/recall."""
+    """
+    Compute event-level, pair-level, per-outcome, and per-category conflict metrics.
+
+    Zero-denominator convention:
+        `precision`, `recall`, and `f1` return 0.0 when denominator <= 0.
+        Unsupported baselines return `"NOT_SUPPORTED"` for all metric values.
+    """
     if not supported:
         return ConflictMetrics(
             supported=False,
@@ -287,29 +472,112 @@ def compute_conflict_metrics(
             f1="NOT_SUPPORTED",
             exact_action_precision="NOT_SUPPORTED",
             exact_action_recall="NOT_SUPPORTED",
+            exact_action_f1="NOT_SUPPORTED",
             pair_precision="NOT_SUPPORTED",
             pair_recall="NOT_SUPPORTED",
         )
 
     tp = fp = fn = exact_tp = 0
     pair_tp = pair_fp = pair_fn = 0
+    failures: list[ConflictFailureCase] = []
 
-    for ev in events:
-        if ev.is_initial:
-            continue
+    subsequent_events = [ev for ev in events if not ev.is_initial]
+
+    # Collect per-category and per-outcome accumulators
+    cat_counts: dict[str, dict[str, int]] = {}
+    outcome_keys: list[str] = [
+        k for k in ("contest", "supersede", "reject", "coexist", "modify", "merge")
+    ]
+    for ev in subsequent_events:
+        for act in (ev.expected_action, ev.predicted_action or ""):
+            if act and act not in outcome_keys:
+                outcome_keys.append(act)
+
+    outcome_counts: dict[str, dict[str, int]] = {
+        act: {"tp": 0, "fp": 0, "fn": 0} for act in outcome_keys
+    }
+
+    for ev in subsequent_events:
         pred = ev.predicted_action or ""
         exp = ev.expected_action
         pred_is_conflict = pred in CONFLICT_ACTIONS
-        exp_is_conflict = exp in CONFLICT_ACTIONS
+        exp_is_conflict = _ground_truth_is_conflict(ev)
+
+        cat_key = ev.category or "unspecified"
+        if cat_key not in cat_counts:
+            cat_counts[cat_key] = {"total": 0, "tp": 0, "fp": 0, "fn": 0, "exact_tp": 0}
+        cat_counts[cat_key]["total"] += 1
 
         if pred_is_conflict and exp_is_conflict:
             tp += 1
+            cat_counts[cat_key]["tp"] += 1
             if pred == exp:
                 exact_tp += 1
+                cat_counts[cat_key]["exact_tp"] += 1
+            else:
+                failures.append(
+                    ConflictFailureCase(
+                        scenario_id=ev.scenario_id,
+                        event_id=ev.event_id,
+                        category=ev.category,
+                        failure_type="resolution_mismatch",
+                        ground_truth_conflict_label=ev.ground_truth_conflict_label,
+                        expected_action=exp,
+                        predicted_action=pred,
+                        detail=(
+                            f"Detected conflict, but resolved as '{pred}' instead of '{exp}'."
+                        ),
+                    )
+                )
         elif pred_is_conflict and not exp_is_conflict:
             fp += 1
+            cat_counts[cat_key]["fp"] += 1
+            failures.append(
+                ConflictFailureCase(
+                    scenario_id=ev.scenario_id,
+                    event_id=ev.event_id,
+                    category=ev.category,
+                    failure_type="false_positive",
+                    ground_truth_conflict_label=ev.ground_truth_conflict_label,
+                    expected_action=exp,
+                    predicted_action=pred,
+                    detail=(
+                        f"False alarm: predicted conflict '{pred}' for non-conflict '{exp}'."
+                    ),
+                )
+            )
         elif not pred_is_conflict and exp_is_conflict:
             fn += 1
+            cat_counts[cat_key]["fn"] += 1
+            failures.append(
+                ConflictFailureCase(
+                    scenario_id=ev.scenario_id,
+                    event_id=ev.event_id,
+                    category=ev.category,
+                    failure_type="false_negative",
+                    ground_truth_conflict_label=ev.ground_truth_conflict_label,
+                    expected_action=exp,
+                    predicted_action=pred or "none",
+                    detail=(
+                        f"Missed conflict: predicted non-conflict '{pred or 'none'}' instead of '{exp}'."
+                    ),
+                )
+            )
+        elif pred != exp:
+            failures.append(
+                ConflictFailureCase(
+                    scenario_id=ev.scenario_id,
+                    event_id=ev.event_id,
+                    category=ev.category,
+                    failure_type="non_conflict_mismatch",
+                    ground_truth_conflict_label=ev.ground_truth_conflict_label,
+                    expected_action=exp,
+                    predicted_action=pred or "none",
+                    detail=(
+                        f"Non-conflict action mismatch: predicted '{pred or 'none'}' instead of '{exp}'."
+                    ),
+                )
+            )
 
         if ev.pair_conflict_candidate or exp_is_conflict:
             if pred_is_conflict and exp_is_conflict:
@@ -319,13 +587,61 @@ def compute_conflict_metrics(
             elif not pred_is_conflict and exp_is_conflict:
                 pair_fn += 1
 
+        # Per-outcome one-vs-rest TP/FP/FN
+        if exp in outcome_counts:
+            if pred == exp:
+                outcome_counts[exp]["tp"] += 1
+            else:
+                outcome_counts[exp]["fn"] += 1
+        if pred in outcome_counts and pred != exp:
+            outcome_counts[pred]["fp"] += 1
+
     precision = safe_div(tp, tp + fp)
     recall = safe_div(tp, tp + fn)
-    f1 = safe_div(2 * precision * recall, precision + recall)
+    f1 = _compute_f1_from_counts(tp, fp, fn)
     exact_prec = safe_div(exact_tp, tp + fp)
     exact_rec = safe_div(exact_tp, tp + fn)
+    exact_f1 = safe_div(2 * exact_tp, (2 * tp) + fp + fn)
     pair_prec = safe_div(pair_tp, pair_tp + pair_fp)
     pair_rec = safe_div(pair_tp, pair_tp + pair_fn)
+
+    per_outcome: dict[str, OutcomeConflictMetrics] = {}
+    for act, counts in outcome_counts.items():
+        o_tp, o_fp, o_fn = counts["tp"], counts["fp"], counts["fn"]
+        per_outcome[act] = OutcomeConflictMetrics(
+            action=act,
+            label=OUTCOME_DISPLAY_LABELS.get(act, act),
+            is_conflict_outcome=(act in CONFLICT_ACTIONS),
+            support=o_tp + o_fn,
+            predicted_count=o_tp + o_fp,
+            tp=o_tp,
+            fp=o_fp,
+            fn=o_fn,
+            precision=safe_div(o_tp, o_tp + o_fp),
+            recall=safe_div(o_tp, o_tp + o_fn),
+            f1=_compute_f1_from_counts(o_tp, o_fp, o_fn),
+        )
+
+    per_category: dict[str, CategoryConflictMetrics] = {}
+    for cat_key in sorted(cat_counts.keys()):
+        cc = cat_counts[cat_key]
+        c_tp, c_fp, c_fn = cc["tp"], cc["fp"], cc["fn"]
+        c_pred_pos = c_tp + c_fp
+        c_support = c_tp + c_fn
+        c_f1_denom = (2 * c_tp) + c_fp + c_fn
+        per_category[cat_key] = CategoryConflictMetrics(
+            category=cat_key,
+            total_subsequent_events=cc["total"],
+            support=c_support,
+            predicted_positives=c_pred_pos,
+            tp=c_tp,
+            fp=c_fp,
+            fn=c_fn,
+            exact_tp=cc["exact_tp"],
+            precision=safe_div(c_tp, c_pred_pos) if c_pred_pos > 0 else None,
+            recall=safe_div(c_tp, c_support) if c_support > 0 else None,
+            f1=_compute_f1_from_counts(c_tp, c_fp, c_fn) if c_f1_denom > 0 else None,
+        )
 
     return ConflictMetrics(
         supported=True,
@@ -334,6 +650,7 @@ def compute_conflict_metrics(
         f1=f1,
         exact_action_precision=exact_prec,
         exact_action_recall=exact_rec,
+        exact_action_f1=exact_f1,
         pair_precision=pair_prec,
         pair_recall=pair_rec,
         tp=tp,
@@ -343,6 +660,9 @@ def compute_conflict_metrics(
         pair_tp=pair_tp,
         pair_fp=pair_fp,
         pair_fn=pair_fn,
+        per_outcome=per_outcome,
+        per_category=per_category,
+        failure_cases=failures,
     )
 
 
@@ -581,4 +901,273 @@ def compute_latency_metrics(latencies_ms: list[float], total_wall_ms: float) -> 
         p50_ms=compute_percentile(latencies_ms, 50.0),
         p95_ms=compute_percentile(latencies_ms, 95.0),
         total_wall_ms=round(total_wall_ms, 3),
+    )
+
+
+def compute_calibration_metrics(
+    predictions: Sequence[Union[CalibrationSample, tuple[float, Union[bool, int]]]],
+    *,
+    num_bins: int = 10,
+) -> CalibrationReport:
+    """
+    Compute Brier Score, Expected Calibration Error (ECE), and per-bin reliability
+    statistics for genuine (predicted_probability, binary_correctness) pairs.
+
+    Binning convention:
+        `num_bins` equal-width intervals over [0.0, 1.0]. Bins 0 .. num_bins-2 are
+        [lower, upper); the final bin is closed [lower, 1.0].
+
+    Zero-sample convention:
+        Empty predictions yield sample_count=0 and None for brier_score, ece,
+        mean_confidence, and observed_accuracy; empty bins carry empty=True and None
+        for bin-level statistics.
+    """
+    if isinstance(num_bins, bool) or not isinstance(num_bins, int) or num_bins < 1:
+        raise ValueError(f"num_bins must be a positive integer, got {num_bins!r}.")
+
+    normalized: list[tuple[float, int]] = []
+    for item in predictions:
+        if isinstance(item, CalibrationSample):
+            raw_prob: Any = item.predicted_probability
+            raw_y: Any = item.is_correct
+        elif isinstance(item, (tuple, list)) and len(item) == 2:
+            raw_prob, raw_y = item
+        else:
+            raise ValueError(f"Expected CalibrationSample or (probability, outcome) pair, got {item!r}.")
+
+        if isinstance(raw_prob, bool) or not isinstance(raw_prob, (int, float)):
+            raise ValueError(f"Predicted probability must be a real number in [0.0, 1.0], got {raw_prob!r}.")
+        prob = float(raw_prob)
+        if not math.isfinite(prob) or prob < 0.0 or prob > 1.0:
+            raise ValueError(f"Predicted probability must be finite and in [0.0, 1.0], got {prob!r}.")
+
+        if isinstance(raw_y, bool):
+            y_val = 1 if raw_y else 0
+        elif isinstance(raw_y, int) and raw_y in (0, 1):
+            y_val = raw_y
+        else:
+            raise ValueError(f"Outcome label must be bool or 0/1 int, got {raw_y!r}.")
+
+        normalized.append((prob, y_val))
+
+    edges = [round(i / num_bins, 10) for i in range(num_bins + 1)]
+    edges[0] = 0.0
+    edges[-1] = 1.0
+
+    buckets: list[list[tuple[float, int]]] = [[] for _ in range(num_bins)]
+    for prob, y_val in normalized:
+        idx = min(num_bins - 1, int(prob * num_bins))
+        while idx > 0 and prob < edges[idx]:
+            idx -= 1
+        while idx + 1 < num_bins and prob >= edges[idx + 1]:
+            idx += 1
+        buckets[idx].append((prob, y_val))
+
+    n = len(normalized)
+    bins: list[ReliabilityBin] = []
+    ece_total = 0.0
+
+    for idx in range(num_bins):
+        lo = edges[idx]
+        hi = edges[idx + 1]
+        closed_right = idx == (num_bins - 1)
+        bracket_r = "]" if closed_right else ")"
+        label = f"[{lo:.2f}, {hi:.2f}{bracket_r}" if num_bins > 10 else f"[{lo:.1f}, {hi:.1f}{bracket_r}"
+        items = buckets[idx]
+        count = len(items)
+        if count == 0:
+            bins.append(
+                ReliabilityBin(
+                    bin_index=idx,
+                    lower=lo,
+                    upper=hi,
+                    closed_right=closed_right,
+                    range_label=label,
+                    count=0,
+                    empty=True,
+                )
+            )
+            continue
+
+        mean_conf_b = sum(p for p, _ in items) / count
+        obs_acc_b = sum(y for _, y in items) / count
+        abs_gap = abs(obs_acc_b - mean_conf_b)
+        signed_gap = mean_conf_b - obs_acc_b
+        ece_total += (count / n) * abs_gap
+
+        bins.append(
+            ReliabilityBin(
+                bin_index=idx,
+                lower=lo,
+                upper=hi,
+                closed_right=closed_right,
+                range_label=label,
+                count=count,
+                empty=False,
+                mean_confidence=round(mean_conf_b, 6),
+                observed_accuracy=round(obs_acc_b, 6),
+                abs_calibration_gap=round(abs_gap, 6),
+                signed_gap=round(signed_gap, 6),
+            )
+        )
+
+    if n == 0:
+        return CalibrationReport(
+            predictive_calibration_supported=True,
+            sample_count=0,
+            num_bins=num_bins,
+            brier_score=None,
+            ece=None,
+            mean_confidence=None,
+            observed_accuracy=None,
+            bins=bins,
+        )
+
+    brier = sum((p - y) ** 2 for p, y in normalized) / n
+    mean_conf = sum(p for p, _ in normalized) / n
+    obs_acc = sum(y for _, y in normalized) / n
+
+    return CalibrationReport(
+        predictive_calibration_supported=True,
+        sample_count=n,
+        num_bins=num_bins,
+        brier_score=round(brier, 6),
+        ece=round(ece_total, 6),
+        mean_confidence=round(mean_conf, 6),
+        observed_accuracy=round(obs_acc, 6),
+        bins=bins,
+    )
+
+
+SOURCE_TIER_WEIGHTS: dict[str, float] = {
+    "verified_system": 1.00,
+    "authenticated_user": 0.85,
+    "documentation": 0.75,
+    "chat_claim": 0.50,
+    "unverified_external": 0.25,
+}
+
+PROVENANCE_CONFIDENCE_BANDS: tuple[tuple[str, float, float, bool], ...] = (
+    ("[0.0, 0.3)", 0.0, 0.3, False),
+    ("[0.3, 0.6)", 0.3, 0.6, False),
+    ("[0.6, 0.8)", 0.6, 0.8, False),
+    ("[0.8, 0.9)", 0.8, 0.9, False),
+    ("[0.9, 1.0]", 0.9, 1.0, True),
+)
+
+LIFECYCLE_STATUSES: tuple[str, ...] = (
+    "active",
+    "historical",
+    "contested",
+    "rejected",
+    "needs_review",
+)
+
+
+def _empty_status_counts() -> dict[str, int]:
+    return {st: 0 for st in LIFECYCLE_STATUSES}
+
+
+def compute_provenance_diagnostic(
+    events: list[EventExecutionRecord],
+    *,
+    supported: bool,
+) -> ProvenanceConfidenceDiagnostic:
+    """
+    Evaluate source-authority tiers and MemoryNode.confidence bands against observed
+    final lifecycle statuses. Deduplicates by (scenario_id, mapped_record_id) so merged
+    duplicates do not inflate node counts. Never computes Brier/ECE on provenance scores.
+    """
+    if not supported:
+        return ProvenanceConfidenceDiagnostic(
+            supported=False,
+            predictive_calibration_supported=False,
+            brier_score="NOT_SUPPORTED",
+            ece="NOT_SUPPORTED",
+            total_events_inspected=len(events),
+            unique_nodes_evaluated=0,
+            diagnostic_note=(
+                "Baseline does not compute provenance confidence scores or node lifecycle "
+                "statuses; predictive calibration (Brier/ECE) is NOT_SUPPORTED."
+            ),
+        )
+
+    unique_records: list[EventExecutionRecord] = []
+    seen_nodes: set[tuple[str, str]] = set()
+    for ev in events:
+        if ev.provenance_confidence is None or ev.actual_final_status is None:
+            continue
+        key = (ev.scenario_id, ev.mapped_record_id)
+        if key not in seen_nodes:
+            seen_nodes.add(key)
+            unique_records.append(ev)
+
+    tier_buckets: dict[str, list[EventExecutionRecord]] = {t: [] for t in SOURCE_TIER_WEIGHTS}
+    for rec in unique_records:
+        tier = rec.source_type or "unknown"
+        tier_buckets.setdefault(tier, []).append(rec)
+
+    by_source_tier: dict[str, ProvenanceTierSummary] = {}
+    for tier, items in tier_buckets.items():
+        if not items and tier not in SOURCE_TIER_WEIGHTS:
+            continue
+        counts = _empty_status_counts()
+        for item in items:
+            st = item.actual_final_status or "unknown"
+            counts[st] = counts.get(st, 0) + 1
+        n = len(items)
+        mean_c = round(sum(float(i.provenance_confidence) for i in items) / n, 4) if n > 0 else None
+        by_source_tier[tier] = ProvenanceTierSummary(
+            tier=tier,
+            authority_weight=SOURCE_TIER_WEIGHTS.get(tier, 0.0),
+            record_count=n,
+            mean_confidence=mean_c,
+            status_counts=counts,
+            active_survival_rate=safe_div(counts["active"], n) if n > 0 else None,
+            rejected_rate=safe_div(counts["rejected"], n) if n > 0 else None,
+            contested_rate=safe_div(counts["contested"], n) if n > 0 else None,
+        )
+
+    by_confidence_band: dict[str, ProvenanceBandSummary] = {}
+    for label, lo, hi, closed_right in PROVENANCE_CONFIDENCE_BANDS:
+        band_items = [
+            rec
+            for rec in unique_records
+            if (
+                (lo <= float(rec.provenance_confidence) <= hi)
+                if closed_right
+                else (lo <= float(rec.provenance_confidence) < hi)
+            )
+        ]
+        counts = _empty_status_counts()
+        for item in band_items:
+            st = item.actual_final_status or "unknown"
+            counts[st] = counts.get(st, 0) + 1
+        n = len(band_items)
+        mean_c = round(sum(float(i.provenance_confidence) for i in band_items) / n, 4) if n > 0 else None
+        by_confidence_band[label] = ProvenanceBandSummary(
+            band=label,
+            lower=lo,
+            upper=hi,
+            record_count=n,
+            mean_confidence=mean_c,
+            status_counts=counts,
+            active_survival_rate=safe_div(counts["active"], n) if n > 0 else None,
+        )
+
+    return ProvenanceConfidenceDiagnostic(
+        supported=True,
+        predictive_calibration_supported=False,
+        brier_score="NOT_SUPPORTED",
+        ece="NOT_SUPPORTED",
+        total_events_inspected=len(events),
+        unique_nodes_evaluated=len(unique_records),
+        diagnostic_note=(
+            "MemoryNode.confidence is a source-authority and corroboration trust heuristic, "
+            "not a calibrated predictive probability. Therefore predictive_calibration_supported=false "
+            "and Brier/ECE are NOT_SUPPORTED; this diagnostic reports observed node lifecycle "
+            "outcomes grouped by SourceAuthority tier and provenance confidence band."
+        ),
+        by_source_tier=by_source_tier,
+        by_confidence_band=by_confidence_band,
     )

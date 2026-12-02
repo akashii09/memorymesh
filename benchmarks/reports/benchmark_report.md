@@ -1,6 +1,6 @@
 # MemoryMesh Task D Benchmark Report
 
-- **Generated (UTC):** `2026-12-02T09:42:00.642584+00:00`
+- **Generated (UTC):** `2026-12-02T11:20:17.622292+00:00`
 - **Dataset Version:** `1.0.0` (100 scenarios, 25 RBAC)
 
 ## Algorithm & Evaluation Transparency
@@ -21,6 +21,7 @@
 | Correction Rate Proxy | 100.0% | 12.5% | 12.5% |
 | Conflict Precision (Event) | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | Conflict Recall (Event) | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
+| Conflict F1 (Event) | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | Update Action Accuracy | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | Final Status Accuracy | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | Historical Stale Scenario Rate | 0.0% | 90.5% | 73.8% |
@@ -35,7 +36,8 @@
 | RBAC Graph Leakage | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | RBAC Audit Leakage | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | RBAC Positive Control Retrieval | 100.0% | 32.0% | 32.0% |
-| Latency Mean / P50 / P95 (ms) | 0.089 / 0.087 / 0.129 | 0.022 / 0.020 / 0.031 | 0.018 / 0.019 / 0.031 |
+| Predictive Calibration (Brier / ECE) | NOT_SUPPORTED | NOT_SUPPORTED | NOT_SUPPORTED |
+| Latency Mean / P50 / P95 (ms) | 0.084 / 0.084 / 0.116 | 0.024 / 0.021 / 0.033 | 0.020 / 0.021 / 0.034 |
 
 ### Per-Category Accuracy@k (`structured`)
 
@@ -48,6 +50,52 @@
 | outdated_stale | 100.0% | 0.0% | 25.0% |
 | uncertain_unverified | 100.0% | 0.0% | 26.7% |
 
+### Conflict & Resolution Outcome Metrics (`structured` — MemoryMesh)
+
+_Zero-denominator convention: Overall/per-outcome metrics return 0.0 when denominator <= 0; category-wise metrics return null (N/A) when denominator == 0 (e.g. zero ground-truth support and zero predicted positives) and preserve 0.0 whenever a denominator > 0; unsupported baselines report NOT_SUPPORTED._
+
+| Outcome (Action) | Conflict? | Support | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| contradiction (`contest`) | Yes | 11 | 11 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| supersession (`supersede`) | Yes | 37 | 37 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| rejection (`reject`) | Yes | 16 | 16 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| coexistence (`coexist`) | No | 15 | 15 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| modification (`modify`) | No | 6 | 6 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| merge_dedup (`merge`) | No | 27 | 27 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+
+### Conflict Detection by Category (`structured` — MemoryMesh)
+
+| Category | Subsequent Events | Conflict Support | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| context_switching | 15 | 0 | 0 | 0 | 0 | N/A | N/A | N/A |
+| contradictory | 21 | 21 | 21 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| dependency_update | 15 | 14 | 14 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| duplicate | 26 | 0 | 0 | 0 | 0 | N/A | N/A | N/A |
+| outdated_stale | 20 | 15 | 15 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| uncertain_unverified | 15 | 14 | 14 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+
+### Provenance Confidence Diagnostic (`structured` — MemoryMesh)
+
+_Note (`predictive_calibration_supported=false`, Brier=NOT_SUPPORTED, ECE=NOT_SUPPORTED): MemoryNode.confidence is a source-authority and corroboration trust heuristic, not a calibrated predictive probability. Therefore predictive_calibration_supported=false and Brier/ECE are NOT_SUPPORTED; this diagnostic reports observed node lifecycle outcomes grouped by SourceAuthority tier and provenance confidence band._
+
+- **Sample Counts:** 231 ingested events deduplicated to 207 unique MemoryNodes.
+
+| Source Authority Tier | Weight | Nodes | Mean Score | Active | Historical | Contested | Rejected | Needs Review | Active Survival Rate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `verified_system` | 1.00 | 112 | 0.9900 | 91 | 5 | 0 | 0 | 16 | 81.2% |
+| `authenticated_user` | 0.85 | 14 | 0.8509 | 5 | 3 | 6 | 0 | 0 | 35.7% |
+| `documentation` | 0.75 | 35 | 0.7560 | 7 | 27 | 0 | 1 | 0 | 20.0% |
+| `chat_claim` | 0.50 | 17 | 0.5000 | 5 | 7 | 2 | 3 | 0 | 29.4% |
+| `unverified_external` | 0.25 | 29 | 0.2500 | 2 | 7 | 8 | 12 | 0 | 6.9% |
+
+| Provenance Confidence Band | Nodes | Mean Score | Active | Historical | Contested | Rejected | Needs Review | Active Survival Rate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `[0.0, 0.3)` | 29 | 0.2500 | 2 | 7 | 8 | 12 | 0 | 6.9% |
+| `[0.3, 0.6)` | 17 | 0.5000 | 5 | 7 | 2 | 3 | 0 | 29.4% |
+| `[0.6, 0.8)` | 34 | 0.7546 | 6 | 27 | 0 | 1 | 0 | 17.6% |
+| `[0.8, 0.9)` | 15 | 0.8478 | 6 | 3 | 6 | 0 | 0 | 40.0% |
+| `[0.9, 1.0]` | 112 | 0.9900 | 91 | 5 | 0 | 0 | 16 | 81.2% |
+
 ## Track: `raw_nl` (86 evaluated, 14 NOT_SUPPORTED)
 
 | Metric | MemoryMesh | Standard Naive RAG | Metadata-RBAC Naive RAG |
@@ -59,6 +107,7 @@
 | Correction Rate Proxy | 100.0% | 14.7% | 14.7% |
 | Conflict Precision (Event) | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | Conflict Recall (Event) | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
+| Conflict F1 (Event) | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | Update Action Accuracy | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | Final Status Accuracy | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | Historical Stale Scenario Rate | 0.0% | 88.9% | 72.2% |
@@ -73,7 +122,8 @@
 | RBAC Graph Leakage | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | RBAC Audit Leakage | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | RBAC Positive Control Retrieval | 100.0% | 33.3% | 33.3% |
-| Latency Mean / P50 / P95 (ms) | 0.083 / 0.084 / 0.122 | 0.022 / 0.020 / 0.032 | 0.018 / 0.019 / 0.032 |
+| Predictive Calibration (Brier / ECE) | NOT_SUPPORTED | NOT_SUPPORTED | NOT_SUPPORTED |
+| Latency Mean / P50 / P95 (ms) | 0.082 / 0.084 / 0.111 | 0.022 / 0.020 / 0.032 | 0.017 / 0.019 / 0.030 |
 
 ### Per-Category Accuracy@k (`raw_nl`)
 
@@ -85,6 +135,52 @@
 | duplicate | 100.0% | 73.3% | 93.3% |
 | outdated_stale | 100.0% | 0.0% | 23.5% |
 | uncertain_unverified | 100.0% | 0.0% | 30.8% |
+
+### Conflict & Resolution Outcome Metrics (`raw_nl` — MemoryMesh)
+
+_Zero-denominator convention: Overall/per-outcome metrics return 0.0 when denominator <= 0; category-wise metrics return null (N/A) when denominator == 0 (e.g. zero ground-truth support and zero predicted positives) and preserve 0.0 whenever a denominator > 0; unsupported baselines report NOT_SUPPORTED._
+
+| Outcome (Action) | Conflict? | Support | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| contradiction (`contest`) | Yes | 10 | 10 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| supersession (`supersede`) | Yes | 32 | 32 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| rejection (`reject`) | Yes | 13 | 13 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| coexistence (`coexist`) | No | 10 | 10 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| modification (`modify`) | No | 5 | 5 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| merge_dedup (`merge`) | No | 27 | 27 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+
+### Conflict Detection by Category (`raw_nl` — MemoryMesh)
+
+| Category | Subsequent Events | Conflict Support | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| context_switching | 10 | 0 | 0 | 0 | 0 | N/A | N/A | N/A |
+| contradictory | 18 | 18 | 18 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| dependency_update | 14 | 13 | 13 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| duplicate | 26 | 0 | 0 | 0 | 0 | N/A | N/A | N/A |
+| outdated_stale | 17 | 13 | 13 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| uncertain_unverified | 12 | 11 | 11 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+
+### Provenance Confidence Diagnostic (`raw_nl` — MemoryMesh)
+
+_Note (`predictive_calibration_supported=false`, Brier=NOT_SUPPORTED, ECE=NOT_SUPPORTED): MemoryNode.confidence is a source-authority and corroboration trust heuristic, not a calibrated predictive probability. Therefore predictive_calibration_supported=false and Brier/ECE are NOT_SUPPORTED; this diagnostic reports observed node lifecycle outcomes grouped by SourceAuthority tier and provenance confidence band._
+
+- **Sample Counts:** 201 ingested events deduplicated to 177 unique MemoryNodes.
+
+| Source Authority Tier | Weight | Nodes | Mean Score | Active | Historical | Contested | Rejected | Needs Review | Active Survival Rate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `verified_system` | 1.00 | 91 | 0.9900 | 72 | 4 | 0 | 0 | 15 | 79.1% |
+| `authenticated_user` | 0.85 | 14 | 0.8509 | 5 | 3 | 6 | 0 | 0 | 35.7% |
+| `documentation` | 0.75 | 32 | 0.7566 | 7 | 24 | 0 | 1 | 0 | 21.9% |
+| `chat_claim` | 0.50 | 17 | 0.5000 | 5 | 7 | 2 | 3 | 0 | 29.4% |
+| `unverified_external` | 0.25 | 23 | 0.2500 | 2 | 4 | 8 | 9 | 0 | 8.7% |
+
+| Provenance Confidence Band | Nodes | Mean Score | Active | Historical | Contested | Rejected | Needs Review | Active Survival Rate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `[0.0, 0.3)` | 23 | 0.2500 | 2 | 4 | 8 | 9 | 0 | 8.7% |
+| `[0.3, 0.6)` | 17 | 0.5000 | 5 | 7 | 2 | 3 | 0 | 29.4% |
+| `[0.6, 0.8)` | 31 | 0.7550 | 6 | 24 | 0 | 1 | 0 | 19.4% |
+| `[0.8, 0.9)` | 15 | 0.8478 | 6 | 3 | 6 | 0 | 0 | 40.0% |
+| `[0.9, 1.0]` | 91 | 0.9900 | 72 | 4 | 0 | 0 | 15 | 79.1% |
 
 ### Offline Raw-NL NOT_SUPPORTED (14)
 - **STALE-08**: Multi-clause temporal prose falls back to attribute='fact' under offline _extract_locally().

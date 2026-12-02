@@ -363,6 +363,7 @@ function makeEl(id, initialValue = "") {
   return {
     id,
     value: initialValue,
+    checked: false,
     disabled: false,
     textContent: "",
     innerHTML: "",
@@ -394,6 +395,9 @@ const defaults = {
   ingScope: "",
   ingDeps: "",
   ingFlags: "normal",
+  ingParseNl: "",
+  ingRefTime: "",
+  ingUseNowBtn: "",
   ingestBtn: "",
   ingestStatus: "",
   ingestOutput: "",
@@ -401,8 +405,12 @@ const defaults = {
   qScope: "",
   qAsOf: "",
   qK: "5",
+  qAutoParseNl: "",
+  qRefTime: "",
+  qUseNowBtn: "",
   queryBtn: "",
   queryStatus: "",
+  queryClarification: "",
   queryWarnings: "",
   queryAnswer: "",
   querySelected: "",
@@ -606,6 +614,65 @@ vm.runInContext(process.argv[1], ctx);
   assert.ok(fetchCalls.some((c) => c.url === "/graph?caller_role=compliance_auditor"));
   assert.ok(fetchCalls.some((c) => c.url === "/audit?caller_role=compliance_auditor&limit=50"));
 
+  // 8. Opt-in NL toggles default off (no silent reference_time) + explicit Use Current UTC + clarification banner
+  fetchCalls.length = 0;
+  elements.ingParseNl.checked = false;
+  elements.ingRefTime.value = "";
+  elements.qAutoParseNl.checked = false;
+  elements.qRefTime.value = "";
+  fetchImpl = async (url) => {
+    if (url === "/ingest") return jsonResp(200, { action: "add_new", primary_node: { id: "mem_std" } });
+    if (url === "/query") return jsonResp(200, { answer: "Std", selected_memories: [], excluded_memories: [], warnings: [], latency_ms: 0.1 });
+    if (url === "/health") return jsonResp(200, { status: "ok", llm_provider: "local", db_name: "demo.db", benchmark_report_available: true });
+    if (url.startsWith("/graph")) return jsonResp(200, { nodes: [], edges: [], stats: { total_nodes: 0, total_edges: 0 } });
+    if (url.startsWith("/audit")) return jsonResp(200, { count: 0, entries: [] });
+    return jsonResp(200, {});
+  };
+  await elements.ingestBtn.trigger("click");
+  await elements.queryBtn.trigger("click");
+  const stdIngBody = JSON.parse(fetchCalls.find((c) => c.url === "/ingest").opts.body);
+  const stdQBody = JSON.parse(fetchCalls.find((c) => c.url === "/query").opts.body);
+  assert.strictEqual("parse_nl" in stdIngBody, false);
+  assert.strictEqual("reference_time" in stdIngBody, false);
+  assert.strictEqual("auto_parse_nl" in stdQBody, false);
+  assert.strictEqual("reference_time" in stdQBody, false);
+
+  await elements.ingUseNowBtn.trigger("click");
+  await elements.qUseNowBtn.trigger("click");
+  assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(elements.ingRefTime.value));
+  assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(elements.qRefTime.value));
+
+  fetchCalls.length = 0;
+  elements.ingParseNl.checked = true;
+  elements.qAutoParseNl.checked = true;
+  fetchImpl = async (url) => {
+    if (url === "/ingest") return jsonResp(200, { action: "add_new", primary_node: { id: "mem_nl" } });
+    if (url === "/query") {
+      return jsonResp(200, {
+        answer: "Clarification needed: Vague time",
+        selected_memories: [],
+        excluded_memories: [],
+        warnings: ["Temporal Clarification Needed: Vague time"],
+        clarification_needed: "Vague temporal expression 'recently' cannot be mapped.",
+        latency_ms: 0.2,
+      });
+    }
+    if (url === "/health") return jsonResp(200, { status: "ok", llm_provider: "local", db_name: "demo.db", benchmark_report_available: true });
+    if (url.startsWith("/graph")) return jsonResp(200, { nodes: [], edges: [], stats: { total_nodes: 0, total_edges: 0 } });
+    if (url.startsWith("/audit")) return jsonResp(200, { count: 0, entries: [] });
+    return jsonResp(200, {});
+  };
+  await elements.ingestBtn.trigger("click");
+  await elements.queryBtn.trigger("click");
+  const nlIngBody = JSON.parse(fetchCalls.find((c) => c.url === "/ingest").opts.body);
+  const nlQBody = JSON.parse(fetchCalls.find((c) => c.url === "/query").opts.body);
+  assert.strictEqual(nlIngBody.parse_nl, true);
+  assert.strictEqual(nlIngBody.reference_time, elements.ingRefTime.value);
+  assert.strictEqual(nlQBody.auto_parse_nl, true);
+  assert.strictEqual(nlQBody.reference_time, elements.qRefTime.value);
+  assert.ok(elements.queryClarification.innerHTML.includes("Clarification Needed:"));
+  assert.ok(elements.queryStatus.textContent.includes("Clarification needed:"));
+
   console.log("ALL_DASHBOARD_JS_BEHAVIORS_PASSED");
 })().catch((err) => {
   console.error(err);
@@ -620,3 +687,173 @@ vm.runInContext(process.argv[1], ctx);
     )
     assert proc.returncode == 0, f"JS behavioral harness failed:\nSTDOUT:{proc.stdout}\nSTDERR:{proc.stderr}"
     assert "ALL_DASHBOARD_JS_BEHAVIORS_PASSED" in proc.stdout
+
+
+def test_opt_in_nl_ingest_and_query_preserving_structured_defaults(api_client: TestClient):
+    """
+    Phase 3: Old structured requests without NL fields stay unchanged, while opt-in
+    parse_nl/auto_parse_nl supports grounded dates, context switching, clarification,
+    and RBAC-safe historical_mode.
+    """
+    # 1. Default structured request without new fields works identically
+    default_ing = api_client.post(
+        "/ingest",
+        json={
+            "content": "Legacy Service uses Python 3.10.",
+            "source_id": "wiki",
+            "source_type": "documentation",
+        },
+    )
+    assert default_ing.status_code == 200
+    assert default_ing.json()["action"] == "add_new"
+
+    # 2. Opt-in parse_nl=True rejects ungrounded relative dates and slash-ambiguous scopes cleanly (400)
+    ungrounded_ing = api_client.post(
+        "/ingest",
+        json={
+            "content": "Server Z migrated to Python 3.12 last month.",
+            "source_id": "ci",
+            "source_type": "verified_system",
+            "parse_nl": True,
+        },
+    )
+    assert ungrounded_ing.status_code == 400
+
+    ambiguous_scope_ing = api_client.post(
+        "/ingest",
+        json={
+            "content": "Server Z uses Python 3.12 for project Alpha/Beta.",
+            "source_id": "ci",
+            "source_type": "verified_system",
+            "parse_nl": True,
+            "reference_time": "2026-12-02T10:00:00Z",
+        },
+    )
+    assert ambiguous_scope_ing.status_code == 400
+
+    # 3. Grounded historical chain + restricted 3.11/3.12 via opt-in parse_nl
+    r1 = api_client.post(
+        "/ingest",
+        json={
+            "content": "On 2026-09-01, Core API used Python 3.10.",
+            "source_id": "wiki",
+            "source_type": "documentation",
+            "allowed_roles": ["all"],
+            "parse_nl": True,
+        },
+    )
+    assert r1.status_code == 200
+    assert r1.json()["primary_node"]["valid_from"].startswith("2026-09-01")
+
+    r2 = api_client.post(
+        "/ingest",
+        json={
+            "content": "On 2026-10-15, Core API migrated to Python 3.11.",
+            "source_id": "ops",
+            "source_type": "authenticated_user",
+            "allowed_roles": ["compliance_auditor"],
+            "caller_role": "compliance_auditor",
+            "parse_nl": True,
+        },
+    )
+    assert r2.status_code == 200
+    assert r2.json()["action"] == "supersede"
+
+    r3 = api_client.post(
+        "/ingest",
+        json={
+            "content": "Core API migrated to Python 3.12 last month.",
+            "source_id": "ci_cd",
+            "source_type": "verified_system",
+            "verified": True,
+            "allowed_roles": ["compliance_auditor"],
+            "caller_role": "compliance_auditor",
+            "parse_nl": True,
+            "reference_time": "2026-12-02T10:00:00Z",
+        },
+    )
+    assert r3.status_code == 200
+    assert r3.json()["primary_node"]["valid_from"].startswith("2026-11-02")
+
+    # 4. Context coexistence via opt-in parse_nl
+    p_alpha = api_client.post(
+        "/ingest",
+        json={
+            "content": "Edge Worker uses Python 3.10 for project Alpha.",
+            "source_id": "ci_cd",
+            "source_type": "verified_system",
+            "parse_nl": True,
+        },
+    )
+    p_beta = api_client.post(
+        "/ingest",
+        json={
+            "content": "Edge Worker uses Python 3.12 for project Beta.",
+            "source_id": "ci_cd",
+            "source_type": "verified_system",
+            "parse_nl": True,
+        },
+    )
+    assert p_alpha.json()["primary_node"]["context_scope"] == {"project": "alpha"}
+    assert p_beta.json()["action"] == "coexist"
+
+    # 5. Opt-in query: clarification_needed on ungrounded relative query
+    q_clar = api_client.post(
+        "/query",
+        json={
+            "question": "What Python version did Core API use last month?",
+            "caller_role": "compliance_auditor",
+            "auto_parse_nl": True,
+        },
+    )
+    assert q_clar.status_code == 200
+    assert q_clar.json()["clarification_needed"] is not None
+    assert q_clar.json()["selected_memories"] == []
+
+    # 6. Opt-in query: historical_mode + RBAC for auditor vs support_agent
+    q_hist_aud = api_client.post(
+        "/query",
+        json={
+            "question": "What Python version did Core API previously use?",
+            "caller_role": "compliance_auditor",
+            "auto_parse_nl": True,
+        },
+    )
+    assert q_hist_aud.status_code == 200
+    aud_body = q_hist_aud.json()
+    assert {m["node"]["value"] for m in aud_body["selected_memories"]} == {"3.10", "3.11"}
+    assert "HISTORICAL memory record(s)" in aud_body["answer"]
+    assert any("Current Active Exists" in w for w in aud_body["warnings"])
+
+    q_hist_agent = api_client.post(
+        "/query",
+        json={
+            "question": "What Python version did Core API previously use?",
+            "caller_role": "support_agent",
+            "auto_parse_nl": True,
+        },
+    )
+    assert q_hist_agent.status_code == 200
+    agent_body = q_hist_agent.json()
+    assert [m["node"]["value"] for m in agent_body["selected_memories"]] == ["3.10"]
+    assert "3.11" not in agent_body["answer"] and "3.12" not in agent_body["answer"]
+    assert "Current Active Exists" not in " ".join(agent_body["warnings"])
+
+    # 7. Opt-in context query isolates project Alpha from project Beta
+    q_alpha = api_client.post(
+        "/query",
+        json={
+            "question": "What Python version does Edge Worker use for project Alpha?",
+            "auto_parse_nl": True,
+        },
+    )
+    assert q_alpha.status_code == 200
+    alpha_body = q_alpha.json()
+    assert alpha_body["selected_memories"][0]["node"]["entity"] == "edge_worker"
+    assert alpha_body["selected_memories"][0]["node"]["value"] == "3.10"
+    assert "3.12" not in [m["node"]["value"] for m in alpha_body["selected_memories"]]
+    assert any(
+        e["reason"] == "context_mismatch" and "3.12" in e["summary"]
+        for e in alpha_body["excluded_memories"]
+    )
+    assert alpha_body["inferred_context_filter"] == {"project": "alpha"}

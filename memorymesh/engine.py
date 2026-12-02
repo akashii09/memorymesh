@@ -29,6 +29,7 @@ from memorymesh.models import (
     SourceProvenance,
     utc_now,
 )
+from memorymesh.nl_parser import extract_nl_claim
 from memorymesh.store import MemoryGraphStore
 
 MAX_CONFIDENCE = 0.99
@@ -180,25 +181,55 @@ class MemoryEngine:
         valid_from: Optional[datetime] = None,
         depends_on_ids: Optional[list[str]] = None,
         is_modification: bool = False,
+        reference_time: Optional[datetime] = None,
+        parse_nl: bool = False,
     ) -> IngestionResult:
         """
         Ingest a new memory statement and resolve any duplicates, context splits,
         modifications, or contradictions against the current MemoryGraphStore.
-        """
-        event_time = self._ensure_utc(valid_from) if valid_from is not None else utc_now()
 
-        # 1. Extract structured claim (entity, attribute, value, context_scope)
-        if entity and attribute and value and context_scope is not None:
-            claim_entity = entity
-            claim_attr = attribute
-            claim_value = value
-            claim_scope = context_scope
+        When `parse_nl=True`, uses deterministic NL temporal and context parsing
+        (refusing to invent dates or guess ambiguous scopes).
+        """
+        if parse_nl:
+            nl_claim = extract_nl_claim(content, reference_time=reference_time)
+            if context_scope is None and nl_claim.context.ambiguous:
+                raise ValueError(nl_claim.context.reason)
+            if valid_from is None:
+                if nl_claim.temporal.needs_clarification:
+                    raise ValueError(nl_claim.temporal.reason)
+                if nl_claim.temporal.status == "historical_unanchored":
+                    raise ValueError(
+                        "Historical statement without an explicit or grounded date requires `valid_from`."
+                    )
+                if nl_claim.temporal.resolved_time is not None:
+                    event_time = nl_claim.temporal.resolved_time
+                elif reference_time is not None:
+                    event_time = self._ensure_utc(reference_time)
+                else:
+                    event_time = utc_now()
+            else:
+                event_time = self._ensure_utc(valid_from)
+
+            claim_entity = entity or nl_claim.entity
+            claim_attr = attribute or nl_claim.attribute
+            claim_value = value or nl_claim.value
+            claim_scope = context_scope if context_scope is not None else nl_claim.context_scope
         else:
-            extracted = self.llm.extract_claim(content)
-            claim_entity = entity or extracted["entity"]
-            claim_attr = attribute or extracted["attribute"]
-            claim_value = value or extracted["value"]
-            claim_scope = context_scope if context_scope is not None else extracted.get("context_scope", {})
+            event_time = self._ensure_utc(valid_from) if valid_from is not None else utc_now()
+
+            # 1. Extract structured claim (entity, attribute, value, context_scope)
+            if entity and attribute and value and context_scope is not None:
+                claim_entity = entity
+                claim_attr = attribute
+                claim_value = value
+                claim_scope = context_scope
+            else:
+                extracted = self.llm.extract_claim(content)
+                claim_entity = entity or extracted["entity"]
+                claim_attr = attribute or extracted["attribute"]
+                claim_value = value or extracted["value"]
+                claim_scope = context_scope if context_scope is not None else extracted.get("context_scope", {})
         explicit_allowed_roles = list(allowed_roles) if allowed_roles is not None else None
         roles = explicit_allowed_roles if explicit_allowed_roles is not None else ["all"]
 

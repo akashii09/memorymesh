@@ -33,6 +33,7 @@ from benchmarks.metrics import (
     compute_conflict_metrics,
     compute_duplicate_metrics,
     compute_latency_metrics,
+    compute_provenance_diagnostic,
     compute_rbac_metrics,
     compute_retrieval_metrics,
     compute_stale_metrics,
@@ -200,6 +201,8 @@ def _evaluate_memorymesh_scenario(
                 EventExecutionRecord(
                     scenario_id=scenario.scenario_id,
                     event_id=ev.event_id,
+                    category=scenario.category.value,
+                    source_type=ev.source_type.value,
                     is_initial=is_initial,
                     expected_action=ev.expected_action.value,
                     predicted_action=res.action.value,
@@ -213,6 +216,7 @@ def _evaluate_memorymesh_scenario(
         for rec in event_records:
             node = store.get_node(rec.mapped_record_id)
             rec.actual_final_status = node.status.value if node else None
+            rec.provenance_confidence = node.confidence if node else None
 
         qres = retriever.retrieve(
             question=scenario.query.question,
@@ -488,6 +492,8 @@ def _evaluate_baseline_scenario(
             EventExecutionRecord(
                 scenario_id=scenario.scenario_id,
                 event_id=ev.event_id,
+                category=scenario.category.value,
+                source_type=ev.source_type.value,
                 is_initial=idx < initial_count,
                 expected_action=ev.expected_action.value,
                 predicted_action=None,
@@ -722,6 +728,7 @@ def _run_system_on_scenarios(
         update=compute_update_metrics(all_events, supported=is_mm),
         rbac=compute_rbac_metrics(all_rbac, system_name=system_name),
         latency=compute_latency_metrics(latencies, total_wall_ms=total_wall_ms),
+        provenance_diagnostic=compute_provenance_diagnostic(all_events, supported=is_mm),
         unsupported_capabilities=unsupported_caps,
     )
     return report, traces
@@ -789,7 +796,9 @@ def run_benchmark(
 
 
 def _fmt_val(val: Any, *, pct: bool = True) -> str:
-    """Format a numeric metric or NOT_SUPPORTED cleanly for Markdown tables."""
+    """Format a numeric metric, None (N/A), or NOT_SUPPORTED cleanly for Markdown tables."""
+    if val is None:
+        return "N/A"
     if val == "NOT_SUPPORTED":
         return "NOT_SUPPORTED"
     if isinstance(val, (int, float)):
@@ -835,6 +844,7 @@ def render_markdown_report(report: FullBenchmarkReport) -> str:
             ("Correction Rate Proxy", _fmt_val(mm.retrieval.correction_rate_proxy), _fmt_val(nr.retrieval.correction_rate_proxy), _fmt_val(mr.retrieval.correction_rate_proxy)),
             ("Conflict Precision (Event)", _fmt_val(mm.conflict.precision), _fmt_val(nr.conflict.precision), _fmt_val(mr.conflict.precision)),
             ("Conflict Recall (Event)", _fmt_val(mm.conflict.recall), _fmt_val(nr.conflict.recall), _fmt_val(mr.conflict.recall)),
+            ("Conflict F1 (Event)", _fmt_val(mm.conflict.f1), _fmt_val(nr.conflict.f1), _fmt_val(mr.conflict.f1)),
             ("Update Action Accuracy", _fmt_val(mm.update.subsequent_action_accuracy), _fmt_val(nr.update.subsequent_action_accuracy), _fmt_val(mr.update.subsequent_action_accuracy)),
             ("Final Status Accuracy", _fmt_val(mm.update.final_status_accuracy), _fmt_val(nr.update.final_status_accuracy), _fmt_val(mr.update.final_status_accuracy)),
             ("Historical Stale Scenario Rate", _fmt_val(mm.stale.historical_stale_scenario_rate), _fmt_val(nr.stale.historical_stale_scenario_rate), _fmt_val(mr.stale.historical_stale_scenario_rate)),
@@ -849,6 +859,7 @@ def render_markdown_report(report: FullBenchmarkReport) -> str:
             ("RBAC Graph Leakage", _fmt_val(mm.rbac.graph_leakage_rate), _fmt_val(nr.rbac.graph_leakage_rate), _fmt_val(mr.rbac.graph_leakage_rate)),
             ("RBAC Audit Leakage", _fmt_val(mm.rbac.audit_leakage_rate), _fmt_val(nr.rbac.audit_leakage_rate), _fmt_val(mr.rbac.audit_leakage_rate)),
             ("RBAC Positive Control Retrieval", _fmt_val(mm.rbac.positive_control_retrieval_accuracy), _fmt_val(nr.rbac.positive_control_retrieval_accuracy), _fmt_val(mr.rbac.positive_control_retrieval_accuracy)),
+            ("Predictive Calibration (Brier / ECE)", "NOT_SUPPORTED", "NOT_SUPPORTED", "NOT_SUPPORTED"),
             ("Latency Mean / P50 / P95 (ms)", f"{mm.latency.mean_ms:.3f} / {mm.latency.p50_ms:.3f} / {mm.latency.p95_ms:.3f}", f"{nr.latency.mean_ms:.3f} / {nr.latency.p50_ms:.3f} / {nr.latency.p95_ms:.3f}", f"{mr.latency.mean_ms:.3f} / {mr.latency.p50_ms:.3f} / {mr.latency.p95_ms:.3f}"),
         ]
         for label, v_mm, v_nr, v_mr in rows:
@@ -869,6 +880,92 @@ def render_markdown_report(report: FullBenchmarkReport) -> str:
                 f"{_fmt_val(nr.retrieval.per_category_accuracy_at_k.get(cat, 0.0))} | "
                 f"{_fmt_val(mr.retrieval.per_category_accuracy_at_k.get(cat, 0.0))} |"
             )
+
+        if mm.conflict.per_outcome:
+            lines.extend(
+                [
+                    "",
+                    f"### Conflict & Resolution Outcome Metrics (`{track_name}` — MemoryMesh)",
+                    "",
+                    f"_Zero-denominator convention: {mm.conflict.zero_denominator_convention}_",
+                    "",
+                    "| Outcome (Action) | Conflict? | Support | TP | FP | FN | Precision | Recall | F1 |",
+                    "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for om in mm.conflict.per_outcome.values():
+                lines.append(
+                    f"| {om.label} (`{om.action}`) | {'Yes' if om.is_conflict_outcome else 'No'} | "
+                    f"{om.support} | {om.tp} | {om.fp} | {om.fn} | "
+                    f"{_fmt_val(om.precision)} | {_fmt_val(om.recall)} | {_fmt_val(om.f1)} |"
+                )
+
+        if mm.conflict.per_category:
+            lines.extend(
+                [
+                    "",
+                    f"### Conflict Detection by Category (`{track_name}` — MemoryMesh)",
+                    "",
+                    "| Category | Subsequent Events | Conflict Support | TP | FP | FN | Precision | Recall | F1 |",
+                    "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for cm in mm.conflict.per_category.values():
+                lines.append(
+                    f"| {cm.category} | {cm.total_subsequent_events} | {cm.support} | "
+                    f"{cm.tp} | {cm.fp} | {cm.fn} | "
+                    f"{_fmt_val(cm.precision)} | {_fmt_val(cm.recall)} | {_fmt_val(cm.f1)} |"
+                )
+
+        if mm.conflict.failure_cases:
+            lines.extend(["", f"### Conflict Prediction Failures (`{track_name}`)"])
+            for fc in mm.conflict.failure_cases:
+                lines.append(
+                    f"- **{fc.scenario_id}.{fc.event_id}** [{fc.failure_type}]: "
+                    f"expected `{fc.expected_action}`, predicted `{fc.predicted_action}` — {fc.detail}"
+                )
+
+        if mm.provenance_diagnostic and mm.provenance_diagnostic.supported:
+            diag = mm.provenance_diagnostic
+            lines.extend(
+                [
+                    "",
+                    f"### Provenance Confidence Diagnostic (`{track_name}` — MemoryMesh)",
+                    "",
+                    f"_Note (`predictive_calibration_supported={str(diag.predictive_calibration_supported).lower()}`, "
+                    f"Brier={diag.brier_score}, ECE={diag.ece}): {diag.diagnostic_note}_",
+                    "",
+                    f"- **Sample Counts:** {diag.total_events_inspected} ingested events deduplicated to "
+                    f"{diag.unique_nodes_evaluated} unique MemoryNodes.",
+                    "",
+                    "| Source Authority Tier | Weight | Nodes | Mean Score | Active | Historical | Contested | Rejected | Needs Review | Active Survival Rate |",
+                    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for ts in diag.by_source_tier.values():
+                sc = ts.status_counts
+                mean_s = f"{ts.mean_confidence:.4f}" if ts.mean_confidence is not None else "N/A"
+                lines.append(
+                    f"| `{ts.tier}` | {ts.authority_weight:.2f} | {ts.record_count} | {mean_s} | "
+                    f"{sc.get('active', 0)} | {sc.get('historical', 0)} | {sc.get('contested', 0)} | "
+                    f"{sc.get('rejected', 0)} | {sc.get('needs_review', 0)} | {_fmt_val(ts.active_survival_rate)} |"
+                )
+
+            lines.extend(
+                [
+                    "",
+                    "| Provenance Confidence Band | Nodes | Mean Score | Active | Historical | Contested | Rejected | Needs Review | Active Survival Rate |",
+                    "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for bs in diag.by_confidence_band.values():
+                sc = bs.status_counts
+                mean_s = f"{bs.mean_confidence:.4f}" if bs.mean_confidence is not None else "N/A"
+                lines.append(
+                    f"| `{bs.band}` | {bs.record_count} | {mean_s} | "
+                    f"{sc.get('active', 0)} | {sc.get('historical', 0)} | {sc.get('contested', 0)} | "
+                    f"{sc.get('rejected', 0)} | {sc.get('needs_review', 0)} | {_fmt_val(bs.active_survival_rate)} |"
+                )
 
         if track.not_supported_scenarios:
             lines.extend(["", f"### Offline Raw-NL NOT_SUPPORTED ({track.not_supported_scenario_count})"])

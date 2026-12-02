@@ -64,6 +64,8 @@ class IngestRequest(BaseModel):
     depends_on_ids: list[str] = Field(default_factory=list)
     is_modification: bool = False
     caller_role: str = Field(default="all", min_length=1)
+    parse_nl: bool = False
+    reference_time: Optional[datetime] = None
 
     @field_validator("content", "source_id", "channel", "caller_role")
     @classmethod
@@ -93,6 +95,8 @@ class QueryRequest(BaseModel):
     as_of: Optional[datetime] = None
     context_filter: Optional[dict[str, str]] = None
     k: int = Field(default=5, ge=1, le=20)
+    auto_parse_nl: bool = False
+    reference_time: Optional[datetime] = None
 
     @field_validator("question", "caller_role")
     @classmethod
@@ -231,6 +235,8 @@ def create_app(
                     valid_from=payload.valid_from,
                     depends_on_ids=payload.depends_on_ids,
                     is_modification=payload.is_modification,
+                    reference_time=payload.reference_time,
+                    parse_nl=payload.parse_nl,
                 )
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -280,6 +286,8 @@ def create_app(
                 as_of=payload.as_of,
                 context_filter=payload.context_filter,
                 k=payload.k,
+                reference_time=payload.reference_time,
+                auto_parse_nl=payload.auto_parse_nl,
             )
 
     @app.get("/graph")

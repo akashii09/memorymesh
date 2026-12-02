@@ -78,10 +78,28 @@ class LLMAdapter:
 
         # Deterministic grounded response (zero hallucination risk)
         needs_review_nodes = [m for m in valid_memories if m.status == MemoryStatus.NEEDS_REVIEW]
-        if needs_review_nodes:
+        historical_nodes = [m for m in valid_memories if m.status == MemoryStatus.HISTORICAL]
+        active_nodes = [m for m in valid_memories if m.status == MemoryStatus.ACTIVE]
+
+        if needs_review_nodes and historical_nodes:
+            header = (
+                f"Based on {len(valid_memories)} retrieved memory record(s) "
+                f"(includes HISTORICAL and NEEDS_REVIEW items requiring verification):"
+            )
+        elif needs_review_nodes:
             header = (
                 f"Based on {len(valid_memories)} retrieved memory record(s) "
                 f"(WARNING: {len(needs_review_nodes)} marked NEEDS_REVIEW and NOT verified):"
+            )
+        elif historical_nodes and not active_nodes:
+            header = (
+                f"Based on {len(valid_memories)} HISTORICAL memory record(s) "
+                f"(superseded; no longer currently active):"
+            )
+        elif historical_nodes:
+            header = (
+                f"Based on {len(valid_memories)} retrieved memory record(s) "
+                f"(includes HISTORICAL records):"
             )
         else:
             header = f"Based on {len(valid_memories)} active memory record(s):"
@@ -95,6 +113,13 @@ class LLMAdapter:
                 lines.append(
                     f"- {tag} {m.content}{scope} (confidence={m.confidence:.2f}, "
                     f"source={m.provenance.source_type.value}) | Review warning: {reason}"
+                )
+            elif m.status == MemoryStatus.HISTORICAL:
+                v_from = m.valid_from.isoformat()
+                v_to = m.valid_to.isoformat() if m.valid_to is not None else "unknown"
+                lines.append(
+                    f"- [HISTORICAL {v_from} -> {v_to}] {m.content}{scope} "
+                    f"(confidence={m.confidence:.2f}, source={m.provenance.source_type.value})"
                 )
             else:
                 lines.append(
@@ -222,6 +247,13 @@ class LLMAdapter:
                     f"(confidence={m.confidence:.2f}, source={m.provenance.source_type.value}, "
                     f"review_warning={m.decision_reason})"
                 )
+            elif m.status == MemoryStatus.HISTORICAL:
+                v_from = m.valid_from.isoformat()
+                v_to = m.valid_to.isoformat() if m.valid_to is not None else "unknown"
+                valid_lines.append(
+                    f"- [{m.id}] [HISTORICAL {v_from} -> {v_to}] {m.content} "
+                    f"(confidence={m.confidence:.2f}, source={m.provenance.source_type.value})"
+                )
             else:
                 valid_lines.append(
                     f"- [{m.id}] {m.content} (confidence={m.confidence:.2f}, source={m.provenance.source_type.value})"
@@ -236,6 +268,8 @@ class LLMAdapter:
             "Answer the user question using ONLY the RETRIEVED MEMORIES below.\n"
             "If any memory is marked [NEEDS_REVIEW - NOT VERIFIED], you MUST attach its review warning "
             "and MUST NEVER present it as a verified fact.\n"
+            "If any memory is marked [HISTORICAL ...], clearly state its historical validity window "
+            "and NEVER present it as currently active.\n"
             "Briefly mention if any outdated or rejected memories were ignored.\n\n"
             f"Question: {question}\n\n"
             f"RETRIEVED MEMORIES:\n{valid_block}\n\n"

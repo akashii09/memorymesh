@@ -16,12 +16,13 @@ from datetime import datetime
 from enum import Enum
 import re
 import time
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
 from memorymesh.llm_adapter import LLMAdapter
 from memorymesh.models import MemoryNode, MemoryStatus, utc_now
+from memorymesh.nl_parser import parse_context_scope, parse_temporal_expression
 from memorymesh.store import MemoryGraphStore
 
 _STOP_WORDS = frozenset(
@@ -109,6 +110,9 @@ class RetrievalResult(BaseModel):
     selected_memories: list[ScoredMemory] = Field(default_factory=list)
     excluded_memories: list[ExcludedMemory] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    clarification_needed: Optional[str] = None
+    temporal_interpretation: Optional[dict[str, Any]] = None
+    inferred_context_filter: Optional[dict[str, str]] = None
     latency_ms: float = 0.0
 
 
@@ -213,7 +217,13 @@ class MemoryRetriever:
             f"Offline retrieval summary ({len(selected_nodes)} memory record(s)):"
         ]
         for node in selected_nodes:
-            prefix = "[NEEDS_REVIEW - NOT VERIFIED] " if node.status == MemoryStatus.NEEDS_REVIEW else ""
+            if node.status == MemoryStatus.NEEDS_REVIEW:
+                prefix = "[NEEDS_REVIEW - NOT VERIFIED] "
+            elif node.status == MemoryStatus.HISTORICAL:
+                v_to = node.valid_to.isoformat() if node.valid_to is not None else "unknown"
+                prefix = f"[HISTORICAL {node.valid_from.isoformat()} -> {v_to}] "
+            else:
+                prefix = ""
             lines.append(
                 f"- {prefix}{node.content} (confidence={node.confidence:.2f}, "
                 f"source={node.provenance.source_type.value})"
@@ -233,14 +243,67 @@ class MemoryRetriever:
         as_of: Optional[datetime] = None,
         context_filter: Optional[dict[str, str]] = None,
         k: int = 5,
+        *,
+        reference_time: Optional[datetime] = None,
+        auto_parse_nl: bool = False,
     ) -> RetrievalResult:
         """
         Retrieve top-k authorized, temporally valid, context-compatible memories
         alongside a complete Explainability Trace and grounded answer.
+
+        When `auto_parse_nl=True`, explicit/grounded temporal expressions and explicit
+        context scopes in `question` are parsed safely without guessing ambiguous or
+        ungrounded expressions.
         """
         start_time = time.perf_counter()
-        target_time = as_of or utc_now()
+        target_time = as_of or reference_time or utc_now()
         freshness_ref = utc_now()
+        effective_context = context_filter
+        temporal_info: Optional[dict[str, Any]] = None
+        inferred_ctx: Optional[dict[str, str]] = None
+        historical_mode = False
+
+        if auto_parse_nl:
+            t_res = parse_temporal_expression(question, reference_time=reference_time)
+            temporal_info = t_res.model_dump(mode="json")
+            if as_of is None:
+                if t_res.needs_clarification:
+                    elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 3)
+                    return RetrievalResult(
+                        question=question,
+                        caller_role=caller_role,
+                        as_of=target_time,
+                        context_filter=effective_context,
+                        answer=f"Clarification needed: {t_res.reason}",
+                        warnings=[f"Temporal Clarification Needed: {t_res.reason}"],
+                        clarification_needed=t_res.reason,
+                        temporal_interpretation=temporal_info,
+                        latency_ms=elapsed_ms,
+                    )
+                if t_res.status == "grounded" and t_res.resolved_time is not None:
+                    target_time = t_res.resolved_time
+                elif t_res.status == "historical_unanchored":
+                    historical_mode = True
+
+            if context_filter is None:
+                c_res = parse_context_scope(question)
+                if c_res.ambiguous:
+                    elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 3)
+                    return RetrievalResult(
+                        question=question,
+                        caller_role=caller_role,
+                        as_of=target_time,
+                        context_filter=None,
+                        answer=f"Clarification needed: {c_res.reason}",
+                        warnings=[f"Context Clarification Needed: {c_res.reason}"],
+                        clarification_needed=c_res.reason,
+                        temporal_interpretation=temporal_info,
+                        latency_ms=elapsed_ms,
+                    )
+                if c_res.context_scope:
+                    effective_context = c_res.context_scope
+                    inferred_ctx = dict(c_res.context_scope)
+
         query_tokens = self._tokenize(question)
 
         # Handle empty / stop-word-only queries safely without leaking or crashing
@@ -250,8 +313,10 @@ class MemoryRetriever:
                 question=question,
                 caller_role=caller_role,
                 as_of=target_time,
-                context_filter=context_filter,
+                context_filter=effective_context,
                 answer="Empty or non-specific query provided; please enter a specific question.",
+                temporal_interpretation=temporal_info,
+                inferred_context_filter=inferred_ctx,
                 latency_ms=elapsed_ms,
             )
 
@@ -260,6 +325,7 @@ class MemoryRetriever:
         scored_candidates: list[ScoredMemory] = []
         warnings: list[str] = []
         contested_topics: set[str] = set()
+        accessible_active_keys: set[tuple[str, str]] = set()
 
         for node in self.store.get_all_nodes():
             # Gate 1: RBAC FIRST (never inspect or leak unauthorized metadata/content)
@@ -276,31 +342,49 @@ class MemoryRetriever:
                 continue
 
             # Gate 2: Temporal validity interval [valid_from, valid_to) irrespective of current status
-            if target_time < node.valid_from:
-                excluded.append(
-                    ExcludedMemory(
-                        node_id=node.id,
-                        summary=node.content,
-                        status=node.status.value,
-                        reason=ExclusionReason.NOT_YET_VALID,
-                        detail=f"Valid starting {node.valid_from.isoformat()}, after query time {target_time.isoformat()}.",
+            if historical_mode:
+                if node.status != MemoryStatus.HISTORICAL:
+                    if (
+                        node.status == MemoryStatus.ACTIVE
+                        and not self._has_context_conflict(node.context_scope, effective_context)
+                    ):
+                        accessible_active_keys.add((node.entity.lower(), node.attribute.lower()))
+                    excluded.append(
+                        ExcludedMemory(
+                            node_id=node.id,
+                            summary=node.content,
+                            status=node.status.value,
+                            reason=ExclusionReason.LOW_RELEVANCE,
+                            detail="Historical query ('previously') excluded non-historical record.",
+                        )
                     )
-                )
-                safe_excluded_nodes.append(node)
-                continue
+                    continue
+            else:
+                if target_time < node.valid_from:
+                    excluded.append(
+                        ExcludedMemory(
+                            node_id=node.id,
+                            summary=node.content,
+                            status=node.status.value,
+                            reason=ExclusionReason.NOT_YET_VALID,
+                            detail=f"Valid starting {node.valid_from.isoformat()}, after query time {target_time.isoformat()}.",
+                        )
+                    )
+                    safe_excluded_nodes.append(node)
+                    continue
 
-            if node.valid_to is not None and target_time >= node.valid_to:
-                excluded.append(
-                    ExcludedMemory(
-                        node_id=node.id,
-                        summary=node.content,
-                        status=node.status.value,
-                        reason=ExclusionReason.HISTORICAL_OUTDATED,
-                        detail=f"Validity ended at {node.valid_to.isoformat()} (superseded).",
+                if node.valid_to is not None and target_time >= node.valid_to:
+                    excluded.append(
+                        ExcludedMemory(
+                            node_id=node.id,
+                            summary=node.content,
+                            status=node.status.value,
+                            reason=ExclusionReason.HISTORICAL_OUTDATED,
+                            detail=f"Validity ended at {node.valid_to.isoformat()} (superseded).",
+                        )
                     )
-                )
-                safe_excluded_nodes.append(node)
-                continue
+                    safe_excluded_nodes.append(node)
+                    continue
 
             # Gate 3: Reliability / Conflict status gate
             if node.status == MemoryStatus.REJECTED:
@@ -329,21 +413,21 @@ class MemoryRetriever:
                 safe_excluded_nodes.append(node)
                 # Only warn about contested disputes if relevant and context-compatible
                 if (
-                    not self._has_context_conflict(node.context_scope, context_filter)
+                    not self._has_context_conflict(node.context_scope, effective_context)
                     and self._text_relevance(query_tokens, node) > 0.0
                 ):
                     contested_topics.add(f"{node.entity}.{node.attribute}")
                 continue
 
             # Gate 4: Context Scope compatibility gate
-            if self._has_context_conflict(node.context_scope, context_filter):
+            if self._has_context_conflict(node.context_scope, effective_context):
                 excluded.append(
                     ExcludedMemory(
                         node_id=node.id,
                         summary=node.content,
                         status=node.status.value,
                         reason=ExclusionReason.CONTEXT_MISMATCH,
-                        detail=f"Memory scope {node.context_scope} conflicts with filter {context_filter}.",
+                        detail=f"Memory scope {node.context_scope} conflicts with filter {effective_context}.",
                     )
                 )
                 continue
@@ -362,7 +446,7 @@ class MemoryRetriever:
                 )
                 continue
 
-            ctx_bonus = self._context_bonus(node.context_scope, context_filter)
+            ctx_bonus = self._context_bonus(node.context_scope, effective_context)
             recency = self._recency_score(node, freshness_ref)
             raw_score = (
                 0.55 * text_score
@@ -408,6 +492,32 @@ class MemoryRetriever:
                 warnings.append(item.warning)
                 review_warnings.append(item.warning)
 
+        historical_notices: list[str] = []
+        if historical_mode and scored_candidates:
+            total_hist = len(scored_candidates)
+            if total_hist > 1:
+                if len(selected) < total_hist:
+                    msg = (
+                        f"Historical Truncation: {total_hist} historical version(s) matched, "
+                        f"showing top {len(selected)} (k={k}); inspect validity windows before treating one as complete."
+                    )
+                else:
+                    msg = (
+                        f"Multiple Historical Versions: {total_hist} historical versions matched; "
+                        f"check validity windows for chronological order."
+                    )
+                warnings.append(msg)
+                historical_notices.append(msg)
+
+            selected_keys = {(item.node.entity.lower(), item.node.attribute.lower()) for item in selected}
+            if selected_keys & accessible_active_keys:
+                msg = (
+                    "Current Active Exists: A newer accessible ACTIVE record exists for the same "
+                    "entity/attribute; these historical records do not reflect current state."
+                )
+                warnings.append(msg)
+                historical_notices.append(msg)
+
         selected_nodes = [item.node for item in selected]
 
         # Synthesize grounded answer safely (never passes ACCESS_DENIED nodes!)
@@ -437,15 +547,22 @@ class MemoryRetriever:
                 warning_block = "\n".join(f"Review Warning: {w}" for w in review_warnings)
                 answer = f"{answer}\n\n{warning_block}"
 
+            if historical_notices:
+                missing_hist = [h for h in historical_notices if h not in answer]
+                if missing_hist:
+                    answer = f"{answer}\n\n" + "\n".join(missing_hist)
+
         elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 3)
         return RetrievalResult(
             question=question,
             caller_role=caller_role,
             as_of=target_time,
-            context_filter=context_filter,
+            context_filter=effective_context,
             answer=answer,
             selected_memories=selected,
             excluded_memories=excluded,
             warnings=warnings,
+            temporal_interpretation=temporal_info,
+            inferred_context_filter=inferred_ctx,
             latency_ms=elapsed_ms,
         )

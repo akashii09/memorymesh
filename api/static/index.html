@@ -78,6 +78,25 @@
       color: var(--text);
       font-size: 0.9rem;
     }
+    input[type="checkbox"] { width: auto; margin: 0; accent-color: var(--accent); }
+    .inline-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0 4px;
+      font-size: 0.84rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .clarify-box {
+      background: rgba(56,189,248,0.12);
+      border: 1px solid var(--accent);
+      color: #bae6fd;
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin-top: 8px;
+      font-size: 0.85rem;
+    }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     button {
       margin-top: 12px;
@@ -222,6 +241,19 @@
           </select>
         </div>
       </div>
+      <label class="inline-toggle" for="ingParseNl">
+        <input id="ingParseNl" type="checkbox" />
+        <span>Natural Language Parsing (<code>parse_nl</code> — off = Structured Mode)</span>
+      </label>
+      <div class="row">
+        <div>
+          <label for="ingRefTime">Reference Timestamp (optional ISO UTC for relative dates)</label>
+          <input id="ingRefTime" placeholder="Leave blank or click Use Current UTC" />
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <button id="ingUseNowBtn" type="button" class="secondary" style="width:100%; margin-top:0;">Use Current UTC</button>
+        </div>
+      </div>
       <button id="ingestBtn" type="button">Ingest Claim</button>
       <div id="ingestStatus" class="small" style="margin-top:6px;"></div>
       <div id="ingestOutput" class="box" style="display:none;"></div>
@@ -251,7 +283,21 @@
           <button id="queryBtn" type="button" style="width:100%;">Run Retrieval</button>
         </div>
       </div>
+      <label class="inline-toggle" for="qAutoParseNl">
+        <input id="qAutoParseNl" type="checkbox" />
+        <span>Natural Language Parsing (<code>auto_parse_nl</code> — off = Structured Mode)</span>
+      </label>
+      <div class="row">
+        <div>
+          <label for="qRefTime">Reference Timestamp (optional ISO UTC for relative queries)</label>
+          <input id="qRefTime" placeholder="Leave blank or click Use Current UTC" />
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <button id="qUseNowBtn" type="button" class="secondary" style="width:100%; margin-top:0;">Use Current UTC</button>
+        </div>
+      </div>
       <div id="queryStatus" class="small" style="margin-top:6px;"></div>
+      <div id="queryClarification"></div>
       <div id="queryWarnings"></div>
       <div id="queryAnswer" class="box" style="display:none;"></div>
       <div id="querySelected" class="scroll"></div>
@@ -427,6 +473,8 @@
         const roles = document.getElementById("ingRoles").value
           .split(",").map(s => s.trim()).filter(Boolean);
         const flags = document.getElementById("ingFlags").value;
+        const parseNl = Boolean(document.getElementById("ingParseNl")?.checked);
+        const refTimeRaw = (document.getElementById("ingRefTime")?.value || "").trim();
 
         const body = {
           content,
@@ -439,6 +487,8 @@
           is_modification: flags === "modify",
           caller_role: currentRole(),
         };
+        if (parseNl) body.parse_nl = true;
+        if (refTimeRaw) body.reference_time = refTimeRaw;
         const res = await fetch("/ingest", {
           method: "POST",
           cache: "no-store",
@@ -474,6 +524,7 @@
       if (inFlight.query) return;
       inFlight.query = true;
       const btn = document.getElementById("queryBtn");
+      const clarDiv = document.getElementById("queryClarification");
       const warnDiv = document.getElementById("queryWarnings");
       const ansDiv = document.getElementById("queryAnswer");
       const selDiv = document.getElementById("querySelected");
@@ -491,6 +542,8 @@
         const contextFilter = parseJsonObjectInput(scopeRaw, "Context Filter");
         const asOfRaw = document.getElementById("qAsOf").value.trim();
         const kVal = Number(document.getElementById("qK").value) || 5;
+        const autoParseNl = Boolean(document.getElementById("qAutoParseNl")?.checked);
+        const refTimeRaw = (document.getElementById("qRefTime")?.value || "").trim();
 
         const body = {
           question,
@@ -499,6 +552,9 @@
           as_of: asOfRaw || null,
           k: kVal,
         };
+        if (autoParseNl) body.auto_parse_nl = true;
+        if (refTimeRaw) body.reference_time = refTimeRaw;
+
         const res = await fetch("/query", {
           method: "POST",
           cache: "no-store",
@@ -506,6 +562,12 @@
           body: JSON.stringify(body),
         });
         const data = await parseApiResponse(res);
+
+        if (clarDiv) {
+          clarDiv.innerHTML = data.clarification_needed
+            ? `<div class="clarify-box"><strong>Clarification Needed:</strong> ${escapeHtml(data.clarification_needed)}</div>`
+            : "";
+        }
 
         warnDiv.innerHTML = (data.warnings || [])
           .map(w => `<div class="warning-box">${escapeHtml(w)}</div>`).join("");
@@ -535,13 +597,18 @@
             </tr>`).join("") + `</tbody></table>`
           : "";
 
-        setStatus(
-          "queryStatus",
-          "ok",
-          `Query completed (${sel.length} selected, ${exc.length} excluded, ${data.latency_ms ?? 0} ms)`
-        );
+        if (data.clarification_needed) {
+          setStatus("queryStatus", "err", `Clarification needed: ${data.clarification_needed}`);
+        } else {
+          setStatus(
+            "queryStatus",
+            "ok",
+            `Query completed (${sel.length} selected, ${exc.length} excluded, ${data.latency_ms ?? 0} ms)`
+          );
+        }
       } catch (err) {
         const msg = err && err.message ? err.message : String(err);
+        if (clarDiv) clarDiv.innerHTML = "";
         warnDiv.innerHTML = "";
         selDiv.innerHTML = "";
         excDiv.innerHTML = "";
@@ -847,6 +914,12 @@
     document.getElementById("ingestBtn").addEventListener("click", submitIngest);
     document.getElementById("queryBtn").addEventListener("click", submitQuery);
     document.getElementById("resolveBtn").addEventListener("click", submitResolve);
+    document.getElementById("ingUseNowBtn")?.addEventListener("click", () => {
+      document.getElementById("ingRefTime").value = new Date().toISOString();
+    });
+    document.getElementById("qUseNowBtn")?.addEventListener("click", () => {
+      document.getElementById("qRefTime").value = new Date().toISOString();
+    });
     refreshAll();
     loadBenchmarkReport();
   </script>
