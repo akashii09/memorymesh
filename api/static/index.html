@@ -167,8 +167,9 @@
         <option value="security_admin">security_admin</option>
         <option value="admin">admin</option>
       </select>
-      <button class="secondary" style="margin:0;" onclick="refreshAll()">Refresh Views</button>
-      <button class="warn" style="margin:0;" onclick="runGuidedDemo()">Run Guided Demo</button>
+      <button id="refreshViewsBtn" type="button" class="secondary" style="margin:0;">Refresh Views</button>
+      <span id="refreshStatus" class="small"></span>
+      <button type="button" class="warn" style="margin:0;" onclick="runGuidedDemo()">Run Guided Demo</button>
     </div>
   </header>
 
@@ -326,7 +327,8 @@
     }
 
     async function loadHealth() {
-      const res = await fetch("/health");
+      const res = await fetch("/health", { cache: "no-store" });
+      if (!res.ok) throw new Error(`/health returned ${res.status}`);
       const data = await res.json();
       document.getElementById("healthStatus").textContent =
         `Status: ${data.status} | LLM Provider: ${data.llm_provider} | Demo DB: ${data.db_name} | Benchmark Report: ${data.benchmark_report_available ? "loaded" : "missing"}`;
@@ -439,7 +441,8 @@
 
     async function loadGraph() {
       const role = encodeURIComponent(currentRole());
-      const res = await fetch(`/graph?caller_role=${role}`);
+      const res = await fetch(`/graph?caller_role=${role}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`/graph returned ${res.status}`);
       const data = await res.json();
       document.getElementById("graphStats").textContent =
         `Nodes: ${data.stats.total_nodes} | Edges: ${data.stats.total_edges}`;
@@ -469,7 +472,8 @@
 
     async function loadAudit() {
       const role = encodeURIComponent(currentRole());
-      const res = await fetch(`/audit?caller_role=${role}&limit=50`);
+      const res = await fetch(`/audit?caller_role=${role}&limit=50`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`/audit returned ${res.status}`);
       const data = await res.json();
       document.getElementById("auditCount").textContent = `Showing ${data.count} accessible entry(ies)`;
       const entries = data.entries || [];
@@ -604,10 +608,34 @@
     }
 
     async function refreshAll() {
-      await Promise.all([loadHealth(), loadGraph(), loadAudit()]);
+      const btn = document.getElementById("refreshViewsBtn");
+      const statusEl = document.getElementById("refreshStatus");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Refreshing...";
+      }
+      if (statusEl) {
+        statusEl.textContent = `Refreshing (${currentRole()})...`;
+      }
+      try {
+        await Promise.all([loadHealth(), loadGraph(), loadAudit()]);
+        if (statusEl) {
+          statusEl.textContent = `Refreshed (${currentRole()}) at ${new Date().toLocaleTimeString()}`;
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.textContent = `Refresh failed: ${err && err.message ? err.message : err}`;
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Refresh Views";
+        }
+      }
     }
 
     document.getElementById("globalRole").addEventListener("change", refreshAll);
+    document.getElementById("refreshViewsBtn").addEventListener("click", refreshAll);
     refreshAll();
     loadBenchmarkReport();
   </script>

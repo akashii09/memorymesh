@@ -303,3 +303,48 @@ def test_benchmark_report_endpoint_read_only_and_missing_404(api_client: TestCli
     with TestClient(missing_app) as client2:
         miss = client2.get("/benchmarks/report")
         assert miss.status_code == 404
+
+
+def test_dashboard_refresh_views_wiring_and_role_switch_reload(api_client: TestClient):
+    """Dashboard Refresh Views button is wired cleanly and role switches reload Graph & Audit."""
+    html = api_client.get("/").text
+    assert 'id="refreshViewsBtn"' in html
+    assert 'id="refreshStatus"' in html
+    assert 'addEventListener("click", refreshAll)' in html
+    assert 'addEventListener("change", refreshAll)' in html
+    assert 'cache: "no-store"' in html
+
+    # Seed public + restricted memories, then verify refreshing Graph & Audit per role
+    api_client.post(
+        "/ingest",
+        json={
+            "content": "Public Gateway uses Python 3.12.",
+            "source_id": "ops",
+            "source_type": "verified_system",
+            "verified": True,
+            "allowed_roles": ["all"],
+        },
+    )
+    r2 = api_client.post(
+        "/ingest",
+        json={
+            "content": "Audit Vault's key is AUDIT_ONLY_KEY_42.",
+            "source_id": "vault",
+            "source_type": "verified_system",
+            "verified": True,
+            "allowed_roles": ["compliance_auditor"],
+            "caller_role": "compliance_auditor",
+        },
+    )
+    restricted_id = r2.json()["primary_node"]["id"]
+
+    g_public = api_client.get("/graph", params={"caller_role": "support_agent"}).json()
+    a_public = api_client.get("/audit", params={"caller_role": "support_agent", "limit": 50}).json()
+    assert g_public["stats"]["total_nodes"] == 1
+    assert restricted_id not in [e["node_id"] for e in a_public["entries"]]
+    assert "AUDIT_ONLY_KEY_42" not in json.dumps(a_public)
+
+    g_auditor = api_client.get("/graph", params={"caller_role": "compliance_auditor"}).json()
+    a_auditor = api_client.get("/audit", params={"caller_role": "compliance_auditor", "limit": 50}).json()
+    assert g_auditor["stats"]["total_nodes"] == 2
+    assert restricted_id in [e["node_id"] for e in a_auditor["entries"]]
