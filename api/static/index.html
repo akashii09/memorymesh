@@ -148,6 +148,9 @@
     .bar-nr { background: var(--red); }
     .bar-mr { background: var(--amber); }
     .small { font-size: 0.78rem; color: var(--muted); }
+    .status-ok { color: #4ade80; }
+    .status-err { color: #f87171; border-color: var(--red) !important; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
   </style>
 </head>
@@ -169,7 +172,7 @@
       </select>
       <button id="refreshViewsBtn" type="button" class="secondary" style="margin:0;">Refresh Views</button>
       <span id="refreshStatus" class="small"></span>
-      <button type="button" class="warn" style="margin:0;" onclick="runGuidedDemo()">Run Guided Demo</button>
+      <button id="guidedDemoBtn" type="button" class="warn" style="margin:0;">Run Guided Demo</button>
     </div>
   </header>
 
@@ -219,7 +222,8 @@
           </select>
         </div>
       </div>
-      <button onclick="submitIngest()">Ingest Claim</button>
+      <button id="ingestBtn" type="button">Ingest Claim</button>
+      <div id="ingestStatus" class="small" style="margin-top:6px;"></div>
       <div id="ingestOutput" class="box" style="display:none;"></div>
     </section>
 
@@ -244,9 +248,10 @@
           <input id="qK" type="number" min="1" max="20" value="5" />
         </div>
         <div style="display:flex; align-items:flex-end;">
-          <button onclick="submitQuery()" style="width:100%;">Run Retrieval</button>
+          <button id="queryBtn" type="button" style="width:100%;">Run Retrieval</button>
         </div>
       </div>
+      <div id="queryStatus" class="small" style="margin-top:6px;"></div>
       <div id="queryWarnings"></div>
       <div id="queryAnswer" class="box" style="display:none;"></div>
       <div id="querySelected" class="scroll"></div>
@@ -272,7 +277,8 @@
           </select>
         </div>
       </div>
-      <button onclick="submitResolve()">Resolve Conflict</button>
+      <button id="resolveBtn" type="button">Resolve Conflict</button>
+      <div id="resolveStatus" class="small" style="margin-top:6px;"></div>
       <div id="resolveOutput" class="box" style="display:none;"></div>
     </section>
 
@@ -309,6 +315,13 @@
   <script>
     let cachedReport = null;
     let activeTrack = "structured";
+    const inFlight = {
+      ingest: false,
+      query: false,
+      resolve: false,
+      demo: false,
+      refresh: false,
+    };
 
     function currentRole() {
       return document.getElementById("globalRole").value;
@@ -326,124 +339,278 @@
       return `<span class="badge badge-${escapeHtml(s)}">${escapeHtml(s)}</span>`;
     }
 
+    function setStatus(elementId, kind, text) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      el.classList.remove("status-ok", "status-err");
+      if (kind === "ok") el.classList.add("status-ok");
+      if (kind === "err") el.classList.add("status-err");
+      el.textContent = text;
+    }
+
+    function parseJsonObjectInput(raw, fieldLabel) {
+      if (!raw) return null;
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        throw new Error(`${fieldLabel} must be valid JSON (e.g. {"env":"prod"}).`);
+      }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error(`${fieldLabel} must be a JSON object.`);
+      }
+      return parsed;
+    }
+
+    function formatErrorDetail(detail, status) {
+      if (typeof detail === "string" && detail.trim()) return detail;
+      if (Array.isArray(detail)) {
+        const parts = detail.map((item) => {
+          if (item && typeof item === "object") {
+            const loc = Array.isArray(item.loc) ? item.loc.join(".") : "";
+            return loc ? `${loc}: ${item.msg || "invalid"}` : (item.msg || JSON.stringify(item));
+          }
+          return String(item);
+        });
+        if (parts.length) return parts.join("; ");
+      }
+      return `Request failed with HTTP ${status}`;
+    }
+
+    async function parseApiResponse(res) {
+      const text = await res.text();
+      let data = null;
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch {
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+          }
+          throw new Error("Server returned invalid JSON.");
+        }
+      }
+      if (!res.ok) {
+        const msg = data && typeof data === "object" && "detail" in data
+          ? formatErrorDetail(data.detail, res.status)
+          : `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      return data;
+    }
+
     async function loadHealth() {
       const res = await fetch("/health", { cache: "no-store" });
-      if (!res.ok) throw new Error(`/health returned ${res.status}`);
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       document.getElementById("healthStatus").textContent =
         `Status: ${data.status} | LLM Provider: ${data.llm_provider} | Demo DB: ${data.db_name} | Benchmark Report: ${data.benchmark_report_available ? "loaded" : "missing"}`;
     }
 
     async function submitIngest() {
-      const scopeRaw = document.getElementById("ingScope").value.trim();
-      let contextScope = null;
-      if (scopeRaw) {
-        try { contextScope = JSON.parse(scopeRaw); }
-        catch { alert("Invalid Context Scope JSON"); return; }
-      }
-      const deps = document.getElementById("ingDeps").value
-        .split(",").map(s => s.trim()).filter(Boolean);
-      const roles = document.getElementById("ingRoles").value
-        .split(",").map(s => s.trim()).filter(Boolean);
-      const flags = document.getElementById("ingFlags").value;
-
-      const body = {
-        content: document.getElementById("ingContent").value,
-        source_id: document.getElementById("ingSourceId").value,
-        source_type: document.getElementById("ingSourceType").value,
-        allowed_roles: roles.length ? roles : ["all"],
-        context_scope: contextScope,
-        depends_on_ids: deps,
-        verified: flags === "verified",
-        is_modification: flags === "modify",
-        caller_role: currentRole(),
-      };
-      const res = await fetch("/ingest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
+      if (inFlight.ingest) return;
+      inFlight.ingest = true;
+      const btn = document.getElementById("ingestBtn");
       const box = document.getElementById("ingestOutput");
-      box.style.display = "block";
-      box.textContent = JSON.stringify(data, null, 2);
-      await refreshAll();
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Ingesting...";
+      }
+      setStatus("ingestStatus", "", "Submitting claim...");
+      try {
+        const content = document.getElementById("ingContent").value.trim();
+        if (!content) throw new Error("Claim Statement must not be blank.");
+
+        const scopeRaw = document.getElementById("ingScope").value.trim();
+        const contextScope = parseJsonObjectInput(scopeRaw, "Context Scope");
+        const deps = document.getElementById("ingDeps").value
+          .split(",").map(s => s.trim()).filter(Boolean);
+        const roles = document.getElementById("ingRoles").value
+          .split(",").map(s => s.trim()).filter(Boolean);
+        const flags = document.getElementById("ingFlags").value;
+
+        const body = {
+          content,
+          source_id: document.getElementById("ingSourceId").value,
+          source_type: document.getElementById("ingSourceType").value,
+          allowed_roles: roles.length ? roles : ["all"],
+          context_scope: contextScope,
+          depends_on_ids: deps,
+          verified: flags === "verified",
+          is_modification: flags === "modify",
+          caller_role: currentRole(),
+        };
+        const res = await fetch("/ingest", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await parseApiResponse(res);
+        box.style.display = "block";
+        box.classList.remove("status-err");
+        box.textContent = JSON.stringify(data, null, 2);
+        setStatus(
+          "ingestStatus",
+          "ok",
+          `Ingested successfully (action: ${data.action}, node: ${data.primary_node?.id || "-"})`
+        );
+        await refreshAll();
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setStatus("ingestStatus", "err", `Ingest failed: ${msg}`);
+        box.style.display = "block";
+        box.classList.add("status-err");
+        box.textContent = `Error: ${msg}`;
+      } finally {
+        inFlight.ingest = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Ingest Claim";
+        }
+      }
     }
 
     async function submitQuery() {
-      const scopeRaw = document.getElementById("qScope").value.trim();
-      let contextFilter = null;
-      if (scopeRaw) {
-        try { contextFilter = JSON.parse(scopeRaw); }
-        catch { alert("Invalid Context Filter JSON"); return; }
-      }
-      const asOfRaw = document.getElementById("qAsOf").value.trim();
-      const body = {
-        question: document.getElementById("qText").value,
-        caller_role: currentRole(),
-        context_filter: contextFilter,
-        as_of: asOfRaw || null,
-        k: Number(document.getElementById("qK").value) || 5,
-      };
-      const res = await fetch("/query", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-
+      if (inFlight.query) return;
+      inFlight.query = true;
+      const btn = document.getElementById("queryBtn");
       const warnDiv = document.getElementById("queryWarnings");
-      warnDiv.innerHTML = (data.warnings || [])
-        .map(w => `<div class="warning-box">${escapeHtml(w)}</div>`).join("");
-
       const ansDiv = document.getElementById("queryAnswer");
-      ansDiv.style.display = "block";
-      ansDiv.textContent = `Answer (${data.latency_ms ?? 0} ms):\n${data.answer || data.detail || ""}`;
+      const selDiv = document.getElementById("querySelected");
+      const excDiv = document.getElementById("queryExcluded");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Querying...";
+      }
+      setStatus("queryStatus", "", `Querying as ${currentRole()}...`);
+      try {
+        const question = document.getElementById("qText").value.trim();
+        if (!question) throw new Error("Question must not be blank.");
 
-      const sel = data.selected_memories || [];
-      document.getElementById("querySelected").innerHTML = sel.length
-        ? `<table><thead><tr><th>Selected</th><th>Status</th><th>Confidence</th><th>Provenance</th></tr></thead><tbody>` +
-          sel.map(m => `<tr>
-            <td><code>${escapeHtml(m.node.id)}</code><br>${escapeHtml(m.node.content)}</td>
-            <td>${statusBadge(m.node.status)}</td>
-            <td>${Number(m.node.confidence).toFixed(2)} (score ${Number(m.final_score).toFixed(3)})</td>
-            <td>${escapeHtml(m.node.provenance.source_type)} (${escapeHtml(m.node.provenance.source_id)})</td>
-          </tr>`).join("") + `</tbody></table>`
-        : `<div class="small" style="margin-top:8px;">No selected memories returned for role <b>${escapeHtml(currentRole())}</b>.</div>`;
+        const scopeRaw = document.getElementById("qScope").value.trim();
+        const contextFilter = parseJsonObjectInput(scopeRaw, "Context Filter");
+        const asOfRaw = document.getElementById("qAsOf").value.trim();
+        const kVal = Number(document.getElementById("qK").value) || 5;
 
-      const exc = data.excluded_memories || [];
-      document.getElementById("queryExcluded").innerHTML = exc.length
-        ? `<table><thead><tr><th>Excluded</th><th>Reason</th><th>Detail</th></tr></thead><tbody>` +
-          exc.map(e => `<tr>
-            <td><code>${escapeHtml(e.node_id)}</code><br>${escapeHtml(e.summary)}</td>
-            <td><code>${escapeHtml(e.reason)}</code></td>
-            <td>${escapeHtml(e.detail)}</td>
-          </tr>`).join("") + `</tbody></table>`
-        : "";
+        const body = {
+          question,
+          caller_role: currentRole(),
+          context_filter: contextFilter,
+          as_of: asOfRaw || null,
+          k: kVal,
+        };
+        const res = await fetch("/query", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await parseApiResponse(res);
+
+        warnDiv.innerHTML = (data.warnings || [])
+          .map(w => `<div class="warning-box">${escapeHtml(w)}</div>`).join("");
+
+        ansDiv.style.display = "block";
+        ansDiv.classList.remove("status-err");
+        ansDiv.textContent = `Answer (${data.latency_ms ?? 0} ms):\n${data.answer || ""}`;
+
+        const sel = data.selected_memories || [];
+        selDiv.innerHTML = sel.length
+          ? `<table><thead><tr><th>Selected</th><th>Status</th><th>Confidence</th><th>Provenance</th></tr></thead><tbody>` +
+            sel.map(m => `<tr>
+              <td><code>${escapeHtml(m.node.id)}</code><br>${escapeHtml(m.node.content)}</td>
+              <td>${statusBadge(m.node.status)}</td>
+              <td>${Number(m.node.confidence).toFixed(2)} (score ${Number(m.final_score).toFixed(3)})</td>
+              <td>${escapeHtml(m.node.provenance.source_type)} (${escapeHtml(m.node.provenance.source_id)})</td>
+            </tr>`).join("") + `</tbody></table>`
+          : `<div class="small" style="margin-top:8px;">No selected memories returned for role <b>${escapeHtml(currentRole())}</b>.</div>`;
+
+        const exc = data.excluded_memories || [];
+        excDiv.innerHTML = exc.length
+          ? `<table><thead><tr><th>Excluded</th><th>Reason</th><th>Detail</th></tr></thead><tbody>` +
+            exc.map(e => `<tr>
+              <td><code>${escapeHtml(e.node_id)}</code><br>${escapeHtml(e.summary)}</td>
+              <td><code>${escapeHtml(e.reason)}</code></td>
+              <td>${escapeHtml(e.detail)}</td>
+            </tr>`).join("") + `</tbody></table>`
+          : "";
+
+        setStatus(
+          "queryStatus",
+          "ok",
+          `Query completed (${sel.length} selected, ${exc.length} excluded, ${data.latency_ms ?? 0} ms)`
+        );
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        warnDiv.innerHTML = "";
+        selDiv.innerHTML = "";
+        excDiv.innerHTML = "";
+        ansDiv.style.display = "block";
+        ansDiv.classList.add("status-err");
+        ansDiv.textContent = `Error: ${msg}`;
+        setStatus("queryStatus", "err", `Query failed: ${msg}`);
+      } finally {
+        inFlight.query = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Run Retrieval";
+        }
+      }
     }
 
     async function submitResolve() {
-      const body = {
-        winner_node_id: document.getElementById("resWinnerId").value,
-        reviewer_id: document.getElementById("resReviewerId").value,
-      };
-      const res = await fetch("/resolve", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
+      if (inFlight.resolve) return;
+      inFlight.resolve = true;
+      const btn = document.getElementById("resolveBtn");
       const box = document.getElementById("resolveOutput");
-      box.style.display = "block";
-      box.textContent = JSON.stringify(data, null, 2);
-      await refreshAll();
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Resolving...";
+      }
+      setStatus("resolveStatus", "", "Resolving conflict...");
+      try {
+        const winnerNodeId = document.getElementById("resWinnerId").value.trim();
+        const reviewerId = document.getElementById("resReviewerId").value.trim();
+        if (!winnerNodeId) throw new Error("Winner Node ID is required.");
+
+        const res = await fetch("/resolve", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            winner_node_id: winnerNodeId,
+            reviewer_id: reviewerId,
+          }),
+        });
+        const data = await parseApiResponse(res);
+        box.style.display = "block";
+        box.classList.remove("status-err");
+        box.textContent = JSON.stringify(data, null, 2);
+        setStatus(
+          "resolveStatus",
+          "ok",
+          `Resolved: ${data.winner_node?.id || winnerNodeId} promoted to ${data.winner_node?.status || "active"}.`
+        );
+        await refreshAll();
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setStatus("resolveStatus", "err", `Resolve failed: ${msg}`);
+        box.style.display = "block";
+        box.classList.add("status-err");
+        box.textContent = `Error: ${msg}`;
+      } finally {
+        inFlight.resolve = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Resolve Conflict";
+        }
+      }
     }
 
     async function loadGraph() {
       const role = encodeURIComponent(currentRole());
       const res = await fetch(`/graph?caller_role=${role}`, { cache: "no-store" });
-      if (!res.ok) throw new Error(`/graph returned ${res.status}`);
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       document.getElementById("graphStats").textContent =
         `Nodes: ${data.stats.total_nodes} | Edges: ${data.stats.total_edges}`;
 
@@ -473,8 +640,7 @@
     async function loadAudit() {
       const role = encodeURIComponent(currentRole());
       const res = await fetch(`/audit?caller_role=${role}&limit=50`, { cache: "no-store" });
-      if (!res.ok) throw new Error(`/audit returned ${res.status}`);
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       document.getElementById("auditCount").textContent = `Showing ${data.count} accessible entry(ies)`;
       const entries = data.entries || [];
       document.getElementById("auditTable").innerHTML = entries.length
@@ -547,86 +713,127 @@
     }
 
     async function loadBenchmarkReport() {
-      const res = await fetch("/benchmarks/report");
-      if (!res.ok) {
-        document.getElementById("benchNotes").textContent = "Benchmark report unavailable.";
-        return;
+      try {
+        const res = await fetch("/benchmarks/report", { cache: "no-store" });
+        cachedReport = await parseApiResponse(res);
+        renderBenchmarks();
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setStatus("benchNotes", "err", `Benchmark report unavailable: ${msg}`);
       }
-      cachedReport = await res.json();
-      renderBenchmarks();
     }
 
     async function runGuidedDemo() {
-      const post = (payload) => fetch("/ingest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      }).then(r => r.json());
+      if (inFlight.demo) return;
+      inFlight.demo = true;
+      const btn = document.getElementById("guidedDemoBtn");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Running Demo...";
+      }
+      setStatus("refreshStatus", "", "Running guided demo...");
+      try {
+        const graphRes = await fetch("/graph?caller_role=all", { cache: "no-store" });
+        const publicGraph = await parseApiResponse(graphRes);
+        const alreadySeeded = (publicGraph.nodes || []).some(
+          (n) => n.entity === "gateway_service" && n.value === "3.12"
+        );
 
-      const base = await post({
-        content: "Gateway Service uses Python 3.10.",
-        source_id: "ops_wiki",
-        source_type: "documentation",
-        allowed_roles: ["all"],
-        caller_role: "admin",
-      });
-      await post({
-        content: "Auth Sidecar's base runtime is python:3.10-slim.",
-        source_id: "build_svc",
-        source_type: "verified_system",
-        verified: true,
-        allowed_roles: ["all"],
-        depends_on_ids: [base.primary_node.id],
-        caller_role: "admin",
-      });
-      await post({
-        content: "Gateway Service migrated to Python 3.12.",
-        source_id: "ci_webhook",
-        source_type: "verified_system",
-        verified: true,
-        allowed_roles: ["all"],
-        caller_role: "admin",
-      });
-      await post({
-        content: "Account 9901's freeze status is HOLD_FRAUD.",
-        source_id: "auditor_alpha",
-        source_type: "authenticated_user",
-        allowed_roles: ["compliance_auditor"],
-        caller_role: "admin",
-      });
-      await post({
-        content: "Account 9901's freeze status is CLEAR_NORMAL.",
-        source_id: "auditor_beta",
-        source_type: "authenticated_user",
-        allowed_roles: ["compliance_auditor"],
-        caller_role: "admin",
-      });
+        let statusMsg;
+        if (!alreadySeeded) {
+          const post = async (payload) => {
+            const res = await fetch("/ingest", {
+              method: "POST",
+              cache: "no-store",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+            return parseApiResponse(res);
+          };
 
-      document.getElementById("qText").value = "What is Auth Sidecar's base runtime?";
-      await refreshAll();
-      await submitQuery();
+          const base = await post({
+            content: "Gateway Service uses Python 3.10.",
+            source_id: "ops_wiki",
+            source_type: "documentation",
+            allowed_roles: ["all"],
+            caller_role: "admin",
+          });
+          await post({
+            content: "Auth Sidecar's base runtime is python:3.10-slim.",
+            source_id: "build_svc",
+            source_type: "verified_system",
+            verified: true,
+            allowed_roles: ["all"],
+            depends_on_ids: [base.primary_node.id],
+            caller_role: "admin",
+          });
+          await post({
+            content: "Gateway Service migrated to Python 3.12.",
+            source_id: "ci_webhook",
+            source_type: "verified_system",
+            verified: true,
+            allowed_roles: ["all"],
+            caller_role: "admin",
+          });
+          await post({
+            content: "Account 9901's freeze status is HOLD_FRAUD.",
+            source_id: "auditor_alpha",
+            source_type: "authenticated_user",
+            allowed_roles: ["compliance_auditor"],
+            caller_role: "admin",
+          });
+          await post({
+            content: "Account 9901's freeze status is CLEAR_NORMAL.",
+            source_id: "auditor_beta",
+            source_type: "authenticated_user",
+            allowed_roles: ["compliance_auditor"],
+            caller_role: "admin",
+          });
+          statusMsg = "Guided demo completed (5 claims ingested) and query executed.";
+        } else {
+          statusMsg = "Guided demo data already loaded; views refreshed and query re-run.";
+        }
+
+        document.getElementById("qText").value = "What is Auth Sidecar's base runtime?";
+        await refreshAll();
+        await submitQuery();
+        setStatus("refreshStatus", "ok", statusMsg);
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setStatus("refreshStatus", "err", `Guided demo failed: ${msg}`);
+      } finally {
+        inFlight.demo = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Run Guided Demo";
+        }
+      }
     }
 
     async function refreshAll() {
+      if (inFlight.refresh) return;
+      inFlight.refresh = true;
       const btn = document.getElementById("refreshViewsBtn");
-      const statusEl = document.getElementById("refreshStatus");
       if (btn) {
         btn.disabled = true;
         btn.textContent = "Refreshing...";
       }
-      if (statusEl) {
-        statusEl.textContent = `Refreshing (${currentRole()})...`;
-      }
+      setStatus("refreshStatus", "", `Refreshing (${currentRole()})...`);
       try {
         await Promise.all([loadHealth(), loadGraph(), loadAudit()]);
-        if (statusEl) {
-          statusEl.textContent = `Refreshed (${currentRole()}) at ${new Date().toLocaleTimeString()}`;
-        }
+        setStatus(
+          "refreshStatus",
+          "ok",
+          `Refreshed (${currentRole()}) at ${new Date().toLocaleTimeString()}`
+        );
       } catch (err) {
-        if (statusEl) {
-          statusEl.textContent = `Refresh failed: ${err && err.message ? err.message : err}`;
-        }
+        setStatus(
+          "refreshStatus",
+          "err",
+          `Refresh failed: ${err && err.message ? err.message : err}`
+        );
       } finally {
+        inFlight.refresh = false;
         if (btn) {
           btn.disabled = false;
           btn.textContent = "Refresh Views";
@@ -636,6 +843,10 @@
 
     document.getElementById("globalRole").addEventListener("change", refreshAll);
     document.getElementById("refreshViewsBtn").addEventListener("click", refreshAll);
+    document.getElementById("guidedDemoBtn").addEventListener("click", runGuidedDemo);
+    document.getElementById("ingestBtn").addEventListener("click", submitIngest);
+    document.getElementById("queryBtn").addEventListener("click", submitQuery);
+    document.getElementById("resolveBtn").addEventListener("click", submitResolve);
     refreshAll();
     loadBenchmarkReport();
   </script>

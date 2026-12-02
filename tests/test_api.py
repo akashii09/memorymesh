@@ -2,6 +2,9 @@
 
 from datetime import datetime, timezone
 import json
+import re
+import shutil
+import subprocess
 
 from fastapi.testclient import TestClient
 import pytest
@@ -305,16 +308,8 @@ def test_benchmark_report_endpoint_read_only_and_missing_404(api_client: TestCli
         assert miss.status_code == 404
 
 
-def test_dashboard_refresh_views_wiring_and_role_switch_reload(api_client: TestClient):
-    """Dashboard Refresh Views button is wired cleanly and role switches reload Graph & Audit."""
-    html = api_client.get("/").text
-    assert 'id="refreshViewsBtn"' in html
-    assert 'id="refreshStatus"' in html
-    assert 'addEventListener("click", refreshAll)' in html
-    assert 'addEventListener("change", refreshAll)' in html
-    assert 'cache: "no-store"' in html
-
-    # Seed public + restricted memories, then verify refreshing Graph & Audit per role
+def test_dashboard_refresh_views_and_role_switch_reload(api_client: TestClient):
+    """Changing caller_role reloads Graph and Audit views strictly scoped to that role."""
     api_client.post(
         "/ingest",
         json={
@@ -348,3 +343,280 @@ def test_dashboard_refresh_views_wiring_and_role_switch_reload(api_client: TestC
     a_auditor = api_client.get("/audit", params={"caller_role": "compliance_auditor", "limit": 50}).json()
     assert g_auditor["stats"]["total_nodes"] == 2
     assert restricted_id in [e["node_id"] for e in a_auditor["entries"]]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js required for JS behavioral tests")
+def test_dashboard_js_hardening_behaviors(api_client: TestClient):
+    """Execute actual dashboard JS in Node vm to verify locks, error handling, demo idempotency, and refresh."""
+    html = api_client.get("/").text
+    script_match = re.search(r"<script>(.*)</script>", html, re.S)
+    assert script_match is not None
+    dashboard_js = script_match.group(1)
+
+    harness = r"""
+const assert = require("assert");
+const vm = require("vm");
+
+function makeEl(id, initialValue = "") {
+  const classes = new Set();
+  const listeners = {};
+  return {
+    id,
+    value: initialValue,
+    disabled: false,
+    textContent: "",
+    innerHTML: "",
+    style: {},
+    classList: {
+      add: (...c) => c.forEach((x) => classes.add(x)),
+      remove: (...c) => c.forEach((x) => classes.delete(x)),
+      contains: (c) => classes.has(c),
+    },
+    addEventListener: (ev, fn) => {
+      (listeners[ev] = listeners[ev] || []).push(fn);
+    },
+    trigger: async (ev) => {
+      for (const fn of (listeners[ev] || [])) await fn();
+    },
+  };
+}
+
+const defaults = {
+  globalRole: "all",
+  healthStatus: "",
+  refreshViewsBtn: "",
+  refreshStatus: "",
+  guidedDemoBtn: "",
+  ingContent: "Gateway Service uses Python 3.10.",
+  ingSourceId: "ops_wiki",
+  ingSourceType: "documentation",
+  ingRoles: "all",
+  ingScope: "",
+  ingDeps: "",
+  ingFlags: "normal",
+  ingestBtn: "",
+  ingestStatus: "",
+  ingestOutput: "",
+  qText: "What Python version does Gateway Service use?",
+  qScope: "",
+  qAsOf: "",
+  qK: "5",
+  queryBtn: "",
+  queryStatus: "",
+  queryWarnings: "",
+  queryAnswer: "",
+  querySelected: "",
+  queryExcluded: "",
+  resWinnerId: "",
+  resReviewerId: "auditor_1",
+  resolveBtn: "",
+  resolveStatus: "",
+  resolveOutput: "",
+  graphStats: "",
+  graphNodes: "",
+  graphEdges: "",
+  auditCount: "",
+  auditTable: "",
+  benchNotes: "",
+  benchCharts: "",
+  benchTableWrap: "",
+};
+
+const elements = {};
+for (const [k, v] of Object.entries(defaults)) elements[k] = makeEl(k, v);
+
+let fetchImpl = null;
+const fetchCalls = [];
+function fakeFetch(url, opts = {}) {
+  fetchCalls.push({ url, opts });
+  return fetchImpl(url, opts);
+}
+
+const jsonResp = (status, body) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  text: async () => JSON.stringify(body),
+});
+
+let seededDemo = false;
+fetchImpl = async (url, opts) => {
+  if (url === "/health") {
+    return jsonResp(200, { status: "ok", llm_provider: "local", db_name: "demo.db", benchmark_report_available: true });
+  }
+  if (url.startsWith("/graph")) {
+    return jsonResp(200, {
+      nodes: seededDemo ? [{ id: "mem_gw2", entity: "gateway_service", attribute: "python_version", value: "3.12", content: "Gateway Service migrated to Python 3.12.", status: "active", confidence: 0.99, allowed_roles: ["all"] }] : [],
+      edges: [],
+      stats: { total_nodes: seededDemo ? 1 : 0, total_edges: 0 },
+    });
+  }
+  if (url.startsWith("/audit")) {
+    return jsonResp(200, { count: 0, entries: [] });
+  }
+  if (url === "/benchmarks/report") {
+    return jsonResp(404, { detail: "missing" });
+  }
+  return jsonResp(200, {});
+};
+
+let alerted = false;
+const ctx = vm.createContext({
+  document: { getElementById: (id) => elements[id] || (elements[id] = makeEl(id)) },
+  fetch: fakeFetch,
+  alert: () => { alerted = true; },
+  encodeURIComponent,
+  JSON,
+  Number,
+  String,
+  Array,
+  Object,
+  Date,
+  Promise,
+  Error,
+  setTimeout,
+});
+
+vm.runInContext(process.argv[1], ctx);
+
+(async () => {
+  // Wait for initial refreshAll() + loadBenchmarkReport()
+  await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual(elements.benchNotes.classList.contains("status-err"), true);
+  assert.ok(elements.refreshStatus.textContent.includes("Refreshed (all)"));
+
+  // 1. Double-submit lock on submitIngest + button disable/restore
+  fetchCalls.length = 0;
+  let releaseIngest;
+  fetchImpl = async (url) => {
+    if (url === "/ingest") {
+      await new Promise((r) => { releaseIngest = r; });
+      return jsonResp(200, { action: "add_new", primary_node: { id: "mem_1" } });
+    }
+    if (url === "/health") return jsonResp(200, { status: "ok", llm_provider: "local", db_name: "demo.db", benchmark_report_available: true });
+    if (url.startsWith("/graph")) return jsonResp(200, { nodes: [], edges: [], stats: { total_nodes: 0, total_edges: 0 } });
+    if (url.startsWith("/audit")) return jsonResp(200, { count: 0, entries: [] });
+    return jsonResp(200, {});
+  };
+  const p1 = elements.ingestBtn.trigger("click");
+  const p2 = elements.ingestBtn.trigger("click");
+  assert.strictEqual(elements.ingestBtn.disabled, true);
+  assert.strictEqual(elements.ingestBtn.textContent, "Ingesting...");
+  await new Promise((r) => setTimeout(r, 5));
+  releaseIngest();
+  await Promise.all([p1, p2]);
+  assert.strictEqual(fetchCalls.filter((c) => c.url === "/ingest").length, 1);
+  assert.strictEqual(elements.ingestBtn.disabled, false);
+  assert.strictEqual(elements.ingestStatus.classList.contains("status-ok"), true);
+
+  // 2. Non-2xx JSON error on submitIngest does not trigger refreshAll and reports error
+  fetchCalls.length = 0;
+  fetchImpl = async () => jsonResp(400, { detail: "Chronological supersession rejected" });
+  await elements.ingestBtn.trigger("click");
+  assert.strictEqual(elements.ingestStatus.classList.contains("status-err"), true);
+  assert.ok(elements.ingestStatus.textContent.includes("Chronological supersession rejected"));
+  assert.strictEqual(fetchCalls.some((c) => c.url.startsWith("/graph")), false);
+  assert.strictEqual(elements.ingestBtn.disabled, false);
+
+  // 3. Invalid Context Scope JSON uses inline status instead of alert()
+  fetchCalls.length = 0;
+  elements.ingScope.value = "{bad json";
+  await elements.ingestBtn.trigger("click");
+  assert.strictEqual(alerted, false);
+  assert.strictEqual(elements.ingestStatus.classList.contains("status-err"), true);
+  assert.strictEqual(fetchCalls.length, 0);
+  elements.ingScope.value = "";
+
+  // 4. submitQuery 422 array detail formatting & clearing stale tables + double-click guard
+  elements.querySelected.innerHTML = "<table>stale</table>";
+  elements.queryExcluded.innerHTML = "<table>stale</table>";
+  fetchImpl = async () => jsonResp(422, { detail: [{ loc: ["body", "as_of"], msg: "invalid datetime" }] });
+  await elements.queryBtn.trigger("click");
+  assert.strictEqual(elements.queryStatus.classList.contains("status-err"), true);
+  assert.ok(elements.queryStatus.textContent.includes("body.as_of: invalid datetime"));
+  assert.strictEqual(elements.queryStatus.textContent.includes("[object Object]"), false);
+  assert.strictEqual(elements.querySelected.innerHTML, "");
+  assert.strictEqual(elements.queryExcluded.innerHTML, "");
+  assert.strictEqual(elements.queryBtn.disabled, false);
+
+  // 5. submitResolve network failure & missing winner_node_id validation
+  elements.resWinnerId.value = "";
+  fetchCalls.length = 0;
+  await elements.resolveBtn.trigger("click");
+  assert.strictEqual(elements.resolveStatus.classList.contains("status-err"), true);
+  assert.strictEqual(fetchCalls.length, 0);
+
+  elements.resWinnerId.value = "mem_abc";
+  fetchImpl = async () => { throw new Error("Network down"); };
+  await elements.resolveBtn.trigger("click");
+  assert.strictEqual(elements.resolveStatus.classList.contains("status-err"), true);
+  assert.ok(elements.resolveStatus.textContent.includes("Network down"));
+  assert.strictEqual(elements.resolveBtn.disabled, false);
+
+  // 6. runGuidedDemo double-click lock + repeat-run idempotency
+  fetchCalls.length = 0;
+  seededDemo = false;
+  let seq = 0;
+  let releaseFirstDemoStep;
+  fetchImpl = async (url, opts) => {
+    if (url.startsWith("/graph")) {
+      return jsonResp(200, {
+        nodes: seededDemo ? [{ id: "mem_gw2", entity: "gateway_service", attribute: "python_version", value: "3.12", content: "Gateway Service migrated to Python 3.12.", status: "active", confidence: 0.99, allowed_roles: ["all"] }] : [],
+        edges: [],
+        stats: { total_nodes: seededDemo ? 1 : 0, total_edges: 0 },
+      });
+    }
+    if (url === "/ingest") {
+      seq += 1;
+      if (seq === 1) {
+        await new Promise((r) => { releaseFirstDemoStep = r; });
+      }
+      return jsonResp(200, { action: "add_new", primary_node: { id: "mem_demo_" + seq } });
+    }
+    if (url === "/health") return jsonResp(200, { status: "ok", llm_provider: "local", db_name: "demo.db", benchmark_report_available: true });
+    if (url.startsWith("/audit")) return jsonResp(200, { count: 0, entries: [] });
+    if (url === "/query") return jsonResp(200, { answer: "OK", selected_memories: [], excluded_memories: [], warnings: [], latency_ms: 0.1 });
+    return jsonResp(200, {});
+  };
+  const d1 = elements.guidedDemoBtn.trigger("click");
+  const d2 = elements.guidedDemoBtn.trigger("click");
+  await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(elements.guidedDemoBtn.disabled, true);
+  releaseFirstDemoStep();
+  await Promise.all([d1, d2]);
+  assert.strictEqual(fetchCalls.filter((c) => c.url === "/ingest").length, 5);
+  assert.ok(elements.refreshStatus.textContent.includes("Guided demo completed"));
+  assert.strictEqual(elements.guidedDemoBtn.disabled, false);
+
+  // Second run sees seeded demo and does ZERO /ingest calls
+  fetchCalls.length = 0;
+  seededDemo = true;
+  await elements.guidedDemoBtn.trigger("click");
+  assert.strictEqual(fetchCalls.filter((c) => c.url === "/ingest").length, 0);
+  assert.ok(elements.refreshStatus.textContent.includes("already loaded"));
+
+  // 7. Role switching + Refresh Views fetches using selected role with cache: no-store
+  fetchCalls.length = 0;
+  elements.globalRole.value = "compliance_auditor";
+  await elements.globalRole.trigger("change");
+  assert.ok(fetchCalls.some((c) => c.url === "/graph?caller_role=compliance_auditor" && c.opts.cache === "no-store"));
+  assert.ok(fetchCalls.some((c) => c.url === "/audit?caller_role=compliance_auditor&limit=50" && c.opts.cache === "no-store"));
+
+  fetchCalls.length = 0;
+  await elements.refreshViewsBtn.trigger("click");
+  assert.ok(fetchCalls.some((c) => c.url === "/graph?caller_role=compliance_auditor"));
+  assert.ok(fetchCalls.some((c) => c.url === "/audit?caller_role=compliance_auditor&limit=50"));
+
+  console.log("ALL_DASHBOARD_JS_BEHAVIORS_PASSED");
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+"""
+    proc = subprocess.run(
+        ["node", "-e", harness, dashboard_js],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"JS behavioral harness failed:\nSTDOUT:{proc.stdout}\nSTDERR:{proc.stderr}"
+    assert "ALL_DASHBOARD_JS_BEHAVIORS_PASSED" in proc.stdout
