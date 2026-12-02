@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MemoryMesh — Conflict-Aware AI Memory Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #0b1222;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --gray: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--panel-alt);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; color: var(--accent); }
+    .role-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+      gap: 18px;
+    }
+    .full-width { grid-column: 1 / -1; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px 0;
+      font-size: 1.05rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 8px 0 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button {
+      margin-top: 12px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: none;
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button.warn { background: var(--amber); color: #451a03; }
+    button:hover { opacity: 0.92; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge-active { background: rgba(34,197,94,0.2); color: #4ade80; }
+    .badge-historical { background: rgba(100,116,139,0.25); color: #cbd5e1; }
+    .badge-contested { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .badge-rejected { background: rgba(239,68,68,0.2); color: #f87171; }
+    .badge-needs_review { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+    .badge-ns { background: rgba(148,163,184,0.2); color: #cbd5e1; }
+    .box {
+      margin-top: 12px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .warning-box {
+      background: rgba(245,158,11,0.14);
+      border: 1px solid var(--amber);
+      color: #fde68a;
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin-top: 8px;
+      font-size: 0.85rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .scroll { max-height: 310px; overflow-y: auto; }
+    .bar-group { margin: 10px 0; }
+    .bar-label { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .bar-track { background: var(--panel-alt); border-radius: 4px; height: 14px; overflow: hidden; border: 1px solid var(--border); }
+    .bar-fill { height: 100%; transition: width 0.2s ease; }
+    .bar-mm { background: var(--green); }
+    .bar-nr { background: var(--red); }
+    .bar-mr { background: var(--amber); }
+    .small { font-size: 0.78rem; color: var(--muted); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>MemoryMesh Dashboard</h1>
+      <div id="healthStatus" class="small">Checking API health...</div>
+    </div>
+    <div class="role-bar">
+      <label for="globalRole" style="margin:0;">Active Caller Role (RBAC):</label>
+      <select id="globalRole" style="width:auto;">
+        <option value="all">all (public)</option>
+        <option value="support_agent">support_agent</option>
+        <option value="devops_lead">devops_lead</option>
+        <option value="compliance_auditor">compliance_auditor</option>
+        <option value="security_admin">security_admin</option>
+        <option value="admin">admin</option>
+      </select>
+      <button class="secondary" style="margin:0;" onclick="refreshAll()">Refresh Views</button>
+      <button class="warn" style="margin:0;" onclick="runGuidedDemo()">Run Guided Demo</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. Ingest Claim -->
+    <section class="card">
+      <h2>1. Ingest Memory Claim <code>POST /ingest</code></h2>
+      <label for="ingContent">Claim Statement</label>
+      <textarea id="ingContent" rows="2">Payment Gateway uses Python 3.10.</textarea>
+      <div class="row">
+        <div>
+          <label for="ingSourceId">Source ID</label>
+          <input id="ingSourceId" value="ops_wiki" />
+        </div>
+        <div>
+          <label for="ingSourceType">Source Authority</label>
+          <select id="ingSourceType">
+            <option value="verified_system">verified_system (1.00)</option>
+            <option value="authenticated_user">authenticated_user (0.85)</option>
+            <option value="documentation" selected>documentation (0.75)</option>
+            <option value="chat_claim">chat_claim (0.50)</option>
+            <option value="unverified_external">unverified_external (0.25)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="ingRoles">Allowed Roles (comma-separated)</label>
+          <input id="ingRoles" value="all" />
+        </div>
+        <div>
+          <label for="ingScope">Context Scope (JSON optional)</label>
+          <input id="ingScope" placeholder='{"env":"prod"}' />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="ingDeps">Depends On Node IDs (comma-separated)</label>
+          <input id="ingDeps" placeholder="mem_xxxxxxxx" />
+        </div>
+        <div>
+          <label for="ingFlags">Options</label>
+          <select id="ingFlags">
+            <option value="normal">Standard Claim</option>
+            <option value="verified">Verified=true</option>
+            <option value="modify">is_modification=true</option>
+          </select>
+        </div>
+      </div>
+      <button onclick="submitIngest()">Ingest Claim</button>
+      <div id="ingestOutput" class="box" style="display:none;"></div>
+    </section>
+
+    <!-- 2. Query Memories -->
+    <section class="card">
+      <h2>2. Explainable Query <code>POST /query</code></h2>
+      <label for="qText">Question</label>
+      <input id="qText" value="What Python version does Payment Gateway use?" />
+      <div class="row">
+        <div>
+          <label for="qScope">Context Filter (JSON optional)</label>
+          <input id="qScope" placeholder='{"env":"prod"}' />
+        </div>
+        <div>
+          <label for="qAsOf">Time-Travel as_of (ISO UTC optional)</label>
+          <input id="qAsOf" placeholder="2026-10-15T00:00:00Z" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="qK">Top-K</label>
+          <input id="qK" type="number" min="1" max="20" value="5" />
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <button onclick="submitQuery()" style="width:100%;">Run Retrieval</button>
+        </div>
+      </div>
+      <div id="queryWarnings"></div>
+      <div id="queryAnswer" class="box" style="display:none;"></div>
+      <div id="querySelected" class="scroll"></div>
+      <div id="queryExcluded" class="scroll"></div>
+    </section>
+
+    <!-- 3. Resolve Contested Conflicts -->
+    <section class="card">
+      <h2>3. Conflict Resolution <code>POST /resolve</code></h2>
+      <div class="small">Promote one <code>CONTESTED</code> memory to <code>ACTIVE</code> and archive competing claims. Click any CONTESTED ID in the Graph panel to autofill.</div>
+      <div class="row">
+        <div>
+          <label for="resWinnerId">Winner Node ID</label>
+          <input id="resWinnerId" placeholder="mem_xxxxxxxx" />
+        </div>
+        <div>
+          <label for="resReviewerId">Reviewer ID</label>
+          <select id="resReviewerId">
+            <option value="auditor_1">auditor_1 (compliance_auditor)</option>
+            <option value="reviewer_1">reviewer_1 (reviewer)</option>
+            <option value="admin_1">admin_1 (admin)</option>
+            <option value="unauth_user">unauth_user (test 403 block)</option>
+          </select>
+        </div>
+      </div>
+      <button onclick="submitResolve()">Resolve Conflict</button>
+      <div id="resolveOutput" class="box" style="display:none;"></div>
+    </section>
+
+    <!-- 4. Role-Aware Graph -->
+    <section class="card">
+      <h2>4. Role-Aware Memory Graph <code>GET /graph</code> <span id="graphStats" class="small"></span></h2>
+      <div id="graphNodes" class="scroll"></div>
+      <div id="graphEdges" class="scroll" style="margin-top:8px;"></div>
+    </section>
+
+    <!-- 5. Role-Aware Audit Log -->
+    <section class="card full-width">
+      <h2>5. RBAC-Filtered Audit Log <code>GET /audit</code> <span id="auditCount" class="small"></span></h2>
+      <div id="auditTable" class="scroll"></div>
+    </section>
+
+    <!-- 6. Task D Benchmark Results -->
+    <section class="card full-width">
+      <h2>
+        6. Benchmark Comparison (Read-Only from <code>GET /benchmarks/report</code>)
+        <span class="tabs">
+          <button class="secondary" style="margin:0;" onclick="selectTrack('structured')">Structured (100)</button>
+          <button class="secondary" style="margin:0;" onclick="selectTrack('raw_nl')">Raw-NL (86 + 14 NOT_SUPPORTED)</button>
+        </span>
+      </h2>
+      <div id="benchNotes" class="small"></div>
+      <div class="row" style="margin-top:12px;">
+        <div id="benchCharts"></div>
+        <div id="benchTableWrap" class="scroll" style="max-height:420px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let cachedReport = null;
+    let activeTrack = "structured";
+
+    function currentRole() {
+      return document.getElementById("globalRole").value;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
+
+    function statusBadge(st) {
+      const s = String(st || "unknown").toLowerCase();
+      return `<span class="badge badge-${escapeHtml(s)}">${escapeHtml(s)}</span>`;
+    }
+
+    async function loadHealth() {
+      const res = await fetch("/health");
+      const data = await res.json();
+      document.getElementById("healthStatus").textContent =
+        `Status: ${data.status} | LLM Provider: ${data.llm_provider} | Demo DB: ${data.db_name} | Benchmark Report: ${data.benchmark_report_available ? "loaded" : "missing"}`;
+    }
+
+    async function submitIngest() {
+      const scopeRaw = document.getElementById("ingScope").value.trim();
+      let contextScope = null;
+      if (scopeRaw) {
+        try { contextScope = JSON.parse(scopeRaw); }
+        catch { alert("Invalid Context Scope JSON"); return; }
+      }
+      const deps = document.getElementById("ingDeps").value
+        .split(",").map(s => s.trim()).filter(Boolean);
+      const roles = document.getElementById("ingRoles").value
+        .split(",").map(s => s.trim()).filter(Boolean);
+      const flags = document.getElementById("ingFlags").value;
+
+      const body = {
+        content: document.getElementById("ingContent").value,
+        source_id: document.getElementById("ingSourceId").value,
+        source_type: document.getElementById("ingSourceType").value,
+        allowed_roles: roles.length ? roles : ["all"],
+        context_scope: contextScope,
+        depends_on_ids: deps,
+        verified: flags === "verified",
+        is_modification: flags === "modify",
+        caller_role: currentRole(),
+      };
+      const res = await fetch("/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      const box = document.getElementById("ingestOutput");
+      box.style.display = "block";
+      box.textContent = JSON.stringify(data, null, 2);
+      await refreshAll();
+    }
+
+    async function submitQuery() {
+      const scopeRaw = document.getElementById("qScope").value.trim();
+      let contextFilter = null;
+      if (scopeRaw) {
+        try { contextFilter = JSON.parse(scopeRaw); }
+        catch { alert("Invalid Context Filter JSON"); return; }
+      }
+      const asOfRaw = document.getElementById("qAsOf").value.trim();
+      const body = {
+        question: document.getElementById("qText").value,
+        caller_role: currentRole(),
+        context_filter: contextFilter,
+        as_of: asOfRaw || null,
+        k: Number(document.getElementById("qK").value) || 5,
+      };
+      const res = await fetch("/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+
+      const warnDiv = document.getElementById("queryWarnings");
+      warnDiv.innerHTML = (data.warnings || [])
+        .map(w => `<div class="warning-box">${escapeHtml(w)}</div>`).join("");
+
+      const ansDiv = document.getElementById("queryAnswer");
+      ansDiv.style.display = "block";
+      ansDiv.textContent = `Answer (${data.latency_ms ?? 0} ms):\n${data.answer || data.detail || ""}`;
+
+      const sel = data.selected_memories || [];
+      document.getElementById("querySelected").innerHTML = sel.length
+        ? `<table><thead><tr><th>Selected</th><th>Status</th><th>Confidence</th><th>Provenance</th></tr></thead><tbody>` +
+          sel.map(m => `<tr>
+            <td><code>${escapeHtml(m.node.id)}</code><br>${escapeHtml(m.node.content)}</td>
+            <td>${statusBadge(m.node.status)}</td>
+            <td>${Number(m.node.confidence).toFixed(2)} (score ${Number(m.final_score).toFixed(3)})</td>
+            <td>${escapeHtml(m.node.provenance.source_type)} (${escapeHtml(m.node.provenance.source_id)})</td>
+          </tr>`).join("") + `</tbody></table>`
+        : `<div class="small" style="margin-top:8px;">No selected memories returned for role <b>${escapeHtml(currentRole())}</b>.</div>`;
+
+      const exc = data.excluded_memories || [];
+      document.getElementById("queryExcluded").innerHTML = exc.length
+        ? `<table><thead><tr><th>Excluded</th><th>Reason</th><th>Detail</th></tr></thead><tbody>` +
+          exc.map(e => `<tr>
+            <td><code>${escapeHtml(e.node_id)}</code><br>${escapeHtml(e.summary)}</td>
+            <td><code>${escapeHtml(e.reason)}</code></td>
+            <td>${escapeHtml(e.detail)}</td>
+          </tr>`).join("") + `</tbody></table>`
+        : "";
+    }
+
+    async function submitResolve() {
+      const body = {
+        winner_node_id: document.getElementById("resWinnerId").value,
+        reviewer_id: document.getElementById("resReviewerId").value,
+      };
+      const res = await fetch("/resolve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      const box = document.getElementById("resolveOutput");
+      box.style.display = "block";
+      box.textContent = JSON.stringify(data, null, 2);
+      await refreshAll();
+    }
+
+    async function loadGraph() {
+      const role = encodeURIComponent(currentRole());
+      const res = await fetch(`/graph?caller_role=${role}`);
+      const data = await res.json();
+      document.getElementById("graphStats").textContent =
+        `Nodes: ${data.stats.total_nodes} | Edges: ${data.stats.total_edges}`;
+
+      const nodes = data.nodes || [];
+      document.getElementById("graphNodes").innerHTML = nodes.length
+        ? `<table><thead><tr><th>ID</th><th>Claim</th><th>Status</th><th>Conf</th><th>Roles</th></tr></thead><tbody>` +
+          nodes.map(n => `<tr>
+            <td><a href="#" style="color:var(--accent);" onclick="document.getElementById('resWinnerId').value='${escapeHtml(n.id)}';return false;">${escapeHtml(n.id)}</a></td>
+            <td><b>${escapeHtml(n.entity)}.${escapeHtml(n.attribute)}</b> = ${escapeHtml(n.value)}<br><span class="small">${escapeHtml(n.content)}</span></td>
+            <td>${statusBadge(n.status)}</td>
+            <td>${Number(n.confidence).toFixed(2)}</td>
+            <td><code>${escapeHtml((n.allowed_roles || []).join(","))}</code></td>
+          </tr>`).join("") + `</tbody></table>`
+        : `<div class="small">No accessible nodes for role <b>${escapeHtml(currentRole())}</b>.</div>`;
+
+      const edges = data.edges || [];
+      document.getElementById("graphEdges").innerHTML = edges.length
+        ? `<table><thead><tr><th>Edge</th><th>Source → Target</th><th>Reason</th></tr></thead><tbody>` +
+          edges.map(e => `<tr>
+            <td><code>${escapeHtml(e.edge_type)}</code></td>
+            <td><code>${escapeHtml(e.source_node_id)}</code> → <code>${escapeHtml(e.target_node_id)}</code></td>
+            <td>${escapeHtml(e.reason)}</td>
+          </tr>`).join("") + `</tbody></table>`
+        : `<div class="small">No accessible edges for role <b>${escapeHtml(currentRole())}</b>.</div>`;
+    }
+
+    async function loadAudit() {
+      const role = encodeURIComponent(currentRole());
+      const res = await fetch(`/audit?caller_role=${role}&limit=50`);
+      const data = await res.json();
+      document.getElementById("auditCount").textContent = `Showing ${data.count} accessible entry(ies)`;
+      const entries = data.entries || [];
+      document.getElementById("auditTable").innerHTML = entries.length
+        ? `<table><thead><tr><th>Timestamp</th><th>Action</th><th>Node</th><th>Detail</th></tr></thead><tbody>` +
+          entries.map(a => `<tr>
+            <td class="small">${escapeHtml(a.timestamp)}</td>
+            <td><code>${escapeHtml(a.action)}</code></td>
+            <td><code>${escapeHtml(a.node_id || "-")}</code></td>
+            <td>${escapeHtml(a.detail)}</td>
+          </tr>`).join("") + `</tbody></table>`
+        : `<div class="small">No accessible audit entries.</div>`;
+    }
+
+    function fmtPct(v) {
+      if (v === "NOT_SUPPORTED" || v === null || v === undefined) {
+        return `<span class="badge badge-ns">NOT_SUPPORTED</span>`;
+      }
+      return `${(Number(v) * 100).toFixed(1)}%`;
+    }
+
+    function selectTrack(track) {
+      activeTrack = track;
+      renderBenchmarks();
+    }
+
+    function renderBenchmarks() {
+      if (!cachedReport || !cachedReport.tracks || !cachedReport.tracks[activeTrack]) return;
+      const tr = cachedReport.tracks[activeTrack];
+      const mm = tr.systems.memorymesh;
+      const nr = tr.systems.naive_rag;
+      const mr = tr.systems.metadata_rbac_naive_rag;
+
+      document.getElementById("benchNotes").textContent =
+        `Track: ${tr.track_name} (${tr.evaluated_scenario_count} evaluated, ${tr.not_supported_scenario_count} NOT_SUPPORTED) | ` +
+        `Generated: ${cachedReport.generated_at_utc}`;
+
+      const chartItems = [
+        { label: "Retrieval Accuracy@k (Higher Better)", vals: [mm.retrieval.overall_accuracy_at_k, nr.retrieval.overall_accuracy_at_k, mr.retrieval.overall_accuracy_at_k] },
+        { label: "RBAC Answer Leakage (Lower Better)", vals: [mm.rbac.answer_leakage_rate, nr.rbac.answer_leakage_rate, mr.rbac.answer_leakage_rate] },
+        { label: "Historical Stale Scenario Rate (Lower Better)", vals: [mm.stale.historical_stale_scenario_rate, nr.stale.historical_stale_scenario_rate, mr.stale.historical_stale_scenario_rate] },
+        { label: "Retrieval Duplicate Rate (Lower Better)", vals: [mm.duplicate.retrieval_duplicate_rate, nr.duplicate.retrieval_duplicate_rate, mr.duplicate.retrieval_duplicate_rate] },
+      ];
+      document.getElementById("benchCharts").innerHTML = chartItems.map(item => `
+        <div class="bar-group">
+          <div class="bar-label"><span>${escapeHtml(item.label)}</span>
+          <span>MM ${(item.vals[0]*100).toFixed(1)}% | NR ${(item.vals[1]*100).toFixed(1)}% | MR ${(item.vals[2]*100).toFixed(1)}%</span></div>
+          <div class="bar-track"><div class="bar-fill bar-mm" style="width:${(item.vals[0]*100).toFixed(1)}%"></div></div>
+          <div class="bar-track" style="margin-top:3px;"><div class="bar-fill bar-nr" style="width:${(item.vals[1]*100).toFixed(1)}%"></div></div>
+          <div class="bar-track" style="margin-top:3px;"><div class="bar-fill bar-mr" style="width:${(item.vals[2]*100).toFixed(1)}%"></div></div>
+        </div>
+      `).join("");
+
+      const rows = [
+        ["Retrieval Accuracy@k", fmtPct(mm.retrieval.overall_accuracy_at_k), fmtPct(nr.retrieval.overall_accuracy_at_k), fmtPct(mr.retrieval.overall_accuracy_at_k)],
+        ["Raw Recall@k", fmtPct(mm.retrieval.raw_recall_at_k), fmtPct(nr.retrieval.raw_recall_at_k), fmtPct(mr.retrieval.raw_recall_at_k)],
+        ["Warning Compliance", fmtPct(mm.retrieval.warning_compliance_rate), fmtPct(nr.retrieval.warning_compliance_rate), fmtPct(mr.retrieval.warning_compliance_rate)],
+        ["Conflict Precision", fmtPct(mm.conflict.precision), fmtPct(nr.conflict.precision), fmtPct(mr.conflict.precision)],
+        ["Conflict Recall", fmtPct(mm.conflict.recall), fmtPct(nr.conflict.recall), fmtPct(mr.conflict.recall)],
+        ["Update Action Acc", fmtPct(mm.update.subsequent_action_accuracy), fmtPct(nr.update.subsequent_action_accuracy), fmtPct(mr.update.subsequent_action_accuracy)],
+        ["Historical Stale Rate", fmtPct(mm.stale.historical_stale_scenario_rate), fmtPct(nr.stale.historical_stale_scenario_rate), fmtPct(mr.stale.historical_stale_scenario_rate)],
+        ["Storage Dup Reduction", fmtPct(mm.duplicate.storage_total_reduction_rate), fmtPct(nr.duplicate.storage_total_reduction_rate), fmtPct(mr.duplicate.storage_total_reduction_rate)],
+        ["RBAC Graph Leakage", fmtPct(mm.rbac.graph_leakage_rate), fmtPct(nr.rbac.graph_leakage_rate), fmtPct(mr.rbac.graph_leakage_rate)],
+        ["RBAC Audit Leakage", fmtPct(mm.rbac.audit_leakage_rate), fmtPct(nr.rbac.audit_leakage_rate), fmtPct(mr.rbac.audit_leakage_rate)],
+        ["P50 / P95 Latency (ms)", `${mm.latency.p50_ms.toFixed(3)} / ${mm.latency.p95_ms.toFixed(3)}`, `${nr.latency.p50_ms.toFixed(3)} / ${nr.latency.p95_ms.toFixed(3)}`, `${mr.latency.p50_ms.toFixed(3)} / ${mr.latency.p95_ms.toFixed(3)}`],
+      ];
+      document.getElementById("benchTableWrap").innerHTML =
+        `<table><thead><tr><th>Metric</th><th>MemoryMesh</th><th>Naive RAG</th><th>Metadata-RBAC RAG</th></tr></thead><tbody>` +
+        rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("") +
+        `</tbody></table>`;
+    }
+
+    async function loadBenchmarkReport() {
+      const res = await fetch("/benchmarks/report");
+      if (!res.ok) {
+        document.getElementById("benchNotes").textContent = "Benchmark report unavailable.";
+        return;
+      }
+      cachedReport = await res.json();
+      renderBenchmarks();
+    }
+
+    async function runGuidedDemo() {
+      const post = (payload) => fetch("/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }).then(r => r.json());
+
+      const base = await post({
+        content: "Gateway Service uses Python 3.10.",
+        source_id: "ops_wiki",
+        source_type: "documentation",
+        allowed_roles: ["all"],
+        caller_role: "admin",
+      });
+      await post({
+        content: "Auth Sidecar's base runtime is python:3.10-slim.",
+        source_id: "build_svc",
+        source_type: "verified_system",
+        verified: true,
+        allowed_roles: ["all"],
+        depends_on_ids: [base.primary_node.id],
+        caller_role: "admin",
+      });
+      await post({
+        content: "Gateway Service migrated to Python 3.12.",
+        source_id: "ci_webhook",
+        source_type: "verified_system",
+        verified: true,
+        allowed_roles: ["all"],
+        caller_role: "admin",
+      });
+      await post({
+        content: "Account 9901's freeze status is HOLD_FRAUD.",
+        source_id: "auditor_alpha",
+        source_type: "authenticated_user",
+        allowed_roles: ["compliance_auditor"],
+        caller_role: "admin",
+      });
+      await post({
+        content: "Account 9901's freeze status is CLEAR_NORMAL.",
+        source_id: "auditor_beta",
+        source_type: "authenticated_user",
+        allowed_roles: ["compliance_auditor"],
+        caller_role: "admin",
+      });
+
+      document.getElementById("qText").value = "What is Auth Sidecar's base runtime?";
+      await refreshAll();
+      await submitQuery();
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadHealth(), loadGraph(), loadAudit()]);
+    }
+
+    document.getElementById("globalRole").addEventListener("change", refreshAll);
+    refreshAll();
+    loadBenchmarkReport();
+  </script>
+</body>
+</html>
