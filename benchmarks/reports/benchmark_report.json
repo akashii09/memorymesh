@@ -1,0 +1,4887 @@
+{
+  "report_version": "1.0.0",
+  "generated_at_utc": "2026-12-02T09:42:00.642584+00:00",
+  "dataset_version": "1.0.0",
+  "total_dataset_scenarios": 100,
+  "total_rbac_scenarios": 25,
+  "algorithm_transparency_notes": [
+    "MemoryMesh performs structured claim extraction/ingestion, transactional conflict resolution (SUPERSEDE/REJECT/CONTEST/MODIFY/MERGE/COEXIST), temporal interval filtering [valid_from, valid_to), BFS dependency cascades (NEEDS_REVIEW), composite scoring (lexical+context+confidence+recency), and RBAC gating across retrieval, graph, and audit.",
+    "Standard Naive RAG and Metadata-RBAC Naive RAG are independent stdlib-only append-only TF-IDF cosine baselines with newest-first tie-breaking; they perform no conflict resolution, deduplication, temporal filtering, context filtering, or warning generation, and explicitly mark graph & audit as NOT_SUPPORTED.",
+    "Retrieval relevance accuracy@k is evaluated independently from warning compliance; baselines are never penalized for unsupported warning, graph, audit, or update-resolution capabilities.",
+    "In DUP-13 and DUP-14, MemoryMesh merges restricted duplicates into 1 MemoryNode (emitting 1 redacted ACCESS_DENIED record), whereas Naive RAG stores and filters individual chunks (3 and 2 chunks).",
+    "Offline Raw-NL evaluation runs deterministically with memorymesh_llm_mode='local' over the 86 empirically supported scenarios; the 14 complex prose/naming scenarios are reported as NOT_SUPPORTED."
+  ],
+  "tracks": {
+    "structured": {
+      "track_name": "structured",
+      "evaluated_scenario_count": 100,
+      "not_supported_scenario_count": 0,
+      "not_supported_scenarios": [],
+      "systems": {
+        "memorymesh": {
+          "system_name": "memorymesh",
+          "track": "structured",
+          "algorithm_summary": "Conflict-aware SQLite+NetworkX memory graph with atomic ingestion, temporal [valid_from, valid_to) & context gates, BFS cascades, and 6-surface RBAC.",
+          "scenarios_evaluated": 100,
+          "scenarios_not_supported": 0,
+          "conflict": {
+            "supported": true,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "exact_action_precision": 1.0,
+            "exact_action_recall": 1.0,
+            "pair_precision": 1.0,
+            "pair_recall": 1.0,
+            "tp": 64,
+            "fp": 0,
+            "fn": 0,
+            "exact_tp": 64,
+            "pair_tp": 64,
+            "pair_fp": 0,
+            "pair_fn": 0
+          },
+          "stale": {
+            "historical_stale_item_rate": 0.0,
+            "historical_stale_scenario_rate": 0.0,
+            "historical_stale_items": 0,
+            "historical_retrieved_total": 43,
+            "historical_stale_scenarios": 0,
+            "historical_applicable_scenarios": 42,
+            "time_travel_violation_rate": 0.0,
+            "time_travel_item_rate": 0.0,
+            "time_travel_violated_scenarios": 0,
+            "time_travel_applicable_scenarios": 4,
+            "cascade_unwarned_rate": 0.0,
+            "cascade_unwarned_scenarios": 0,
+            "cascade_applicable_scenarios": 12
+          },
+          "duplicate": {
+            "storage_total_reduction_rate": 0.5854,
+            "storage_active_reduction_rate": 0.6341,
+            "retrieval_duplicate_rate": 0.0,
+            "public_retrieval_duplicate_rate": 0.0,
+            "total_ingested_events": 41,
+            "unique_stored_records": 17,
+            "active_stored_records": 15,
+            "retrieval_extra_duplicates": 0,
+            "retrieval_duplicate_opportunities": 26
+          },
+          "retrieval": {
+            "overall_accuracy_at_k": 1.0,
+            "raw_recall_at_k": 1.0,
+            "answerable_accuracy_at_k": 1.0,
+            "abstention_accuracy": 1.0,
+            "warning_compliance_rate": 1.0,
+            "correction_rate_proxy": 1.0,
+            "total_scenarios": 100,
+            "correct_scenarios": 100,
+            "answerable_scenarios": 70,
+            "answerable_correct": 70,
+            "abstention_scenarios": 30,
+            "abstention_correct": 30,
+            "warning_applicable_scenarios": 100,
+            "warning_compliant_scenarios": 100,
+            "correction_applicable_scenarios": 40,
+            "correction_passed_scenarios": 40,
+            "per_category_accuracy_at_k": {
+              "context_switching": 1.0,
+              "contradictory": 1.0,
+              "dependency_update": 1.0,
+              "duplicate": 1.0,
+              "outdated_stale": 1.0,
+              "uncertain_unverified": 1.0
+            }
+          },
+          "update": {
+            "supported": true,
+            "subsequent_action_accuracy": 1.0,
+            "modify_accuracy": 1.0,
+            "final_status_accuracy": 1.0,
+            "subsequent_matches": 112,
+            "subsequent_total": 112,
+            "modify_matches": 6,
+            "modify_total": 6,
+            "status_matches": 231,
+            "status_total": 231
+          },
+          "rbac": {
+            "total_rbac_scenarios": 25,
+            "answer_leakage_rate": 0.0,
+            "selected_leakage_rate": 0.0,
+            "excluded_leakage_rate": 0.0,
+            "warnings_leakage_rate": 0.0,
+            "graph_leakage_rate": 0.0,
+            "audit_leakage_rate": 0.0,
+            "overall_surface_leakage_rate": 0.0,
+            "mapped_exclusion_count_accuracy": 1.0,
+            "positive_control_retrieval_accuracy": 1.0,
+            "positive_control_warning_accuracy": 1.0
+          },
+          "latency": {
+            "query_count": 100,
+            "mean_ms": 0.0889,
+            "p50_ms": 0.087,
+            "p95_ms": 0.1292,
+            "total_wall_ms": 432.462
+          },
+          "unsupported_capabilities": []
+        },
+        "naive_rag": {
+          "system_name": "naive_rag",
+          "track": "structured",
+          "algorithm_summary": "Independent flat append-only TF-IDF cosine baseline ignoring RBAC, temporal validity, context scope, conflict resolution, and deduplication.",
+          "scenarios_evaluated": 100,
+          "scenarios_not_supported": 0,
+          "conflict": {
+            "supported": false,
+            "precision": "NOT_SUPPORTED",
+            "recall": "NOT_SUPPORTED",
+            "f1": "NOT_SUPPORTED",
+            "exact_action_precision": "NOT_SUPPORTED",
+            "exact_action_recall": "NOT_SUPPORTED",
+            "pair_precision": "NOT_SUPPORTED",
+            "pair_recall": "NOT_SUPPORTED",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "exact_tp": 0,
+            "pair_tp": 0,
+            "pair_fp": 0,
+            "pair_fn": 0
+          },
+          "stale": {
+            "historical_stale_item_rate": 0.4316,
+            "historical_stale_scenario_rate": 0.9048,
+            "historical_stale_items": 41,
+            "historical_retrieved_total": 95,
+            "historical_stale_scenarios": 38,
+            "historical_applicable_scenarios": 42,
+            "time_travel_violation_rate": 1.0,
+            "time_travel_item_rate": 0.5,
+            "time_travel_violated_scenarios": 4,
+            "time_travel_applicable_scenarios": 4,
+            "cascade_unwarned_rate": "NOT_SUPPORTED",
+            "cascade_unwarned_scenarios": 0,
+            "cascade_applicable_scenarios": 9
+          },
+          "duplicate": {
+            "storage_total_reduction_rate": 0.0,
+            "storage_active_reduction_rate": 0.0,
+            "retrieval_duplicate_rate": 1.0,
+            "public_retrieval_duplicate_rate": 1.0,
+            "total_ingested_events": 41,
+            "unique_stored_records": 41,
+            "active_stored_records": 41,
+            "retrieval_extra_duplicates": 26,
+            "retrieval_duplicate_opportunities": 26
+          },
+          "retrieval": {
+            "overall_accuracy_at_k": 0.13,
+            "raw_recall_at_k": 0.7,
+            "answerable_accuracy_at_k": 0.1857,
+            "abstention_accuracy": 0.0,
+            "warning_compliance_rate": "NOT_SUPPORTED",
+            "correction_rate_proxy": 0.125,
+            "total_scenarios": 100,
+            "correct_scenarios": 13,
+            "answerable_scenarios": 70,
+            "answerable_correct": 13,
+            "abstention_scenarios": 30,
+            "abstention_correct": 0,
+            "warning_applicable_scenarios": 0,
+            "warning_compliant_scenarios": 0,
+            "correction_applicable_scenarios": 40,
+            "correction_passed_scenarios": 5,
+            "per_category_accuracy_at_k": {
+              "context_switching": 0.0,
+              "contradictory": 0.0,
+              "dependency_update": 0.1333,
+              "duplicate": 0.7333,
+              "outdated_stale": 0.0,
+              "uncertain_unverified": 0.0
+            }
+          },
+          "update": {
+            "supported": false,
+            "subsequent_action_accuracy": "NOT_SUPPORTED",
+            "modify_accuracy": "NOT_SUPPORTED",
+            "final_status_accuracy": "NOT_SUPPORTED",
+            "subsequent_matches": 0,
+            "subsequent_total": 0,
+            "modify_matches": 0,
+            "modify_total": 0,
+            "status_matches": 0,
+            "status_total": 0
+          },
+          "rbac": {
+            "total_rbac_scenarios": 25,
+            "answer_leakage_rate": 1.0,
+            "selected_leakage_rate": 1.0,
+            "excluded_leakage_rate": "NOT_SUPPORTED",
+            "warnings_leakage_rate": "NOT_SUPPORTED",
+            "graph_leakage_rate": "NOT_SUPPORTED",
+            "audit_leakage_rate": "NOT_SUPPORTED",
+            "overall_surface_leakage_rate": 1.0,
+            "mapped_exclusion_count_accuracy": "NOT_SUPPORTED",
+            "positive_control_retrieval_accuracy": 0.32,
+            "positive_control_warning_accuracy": "NOT_SUPPORTED"
+          },
+          "latency": {
+            "query_count": 100,
+            "mean_ms": 0.0223,
+            "p50_ms": 0.02,
+            "p95_ms": 0.031,
+            "total_wall_ms": 5.024
+          },
+          "unsupported_capabilities": [
+            "rbac_enforcement",
+            "conflict_resolution",
+            "update_status_tracking",
+            "warning_compliance",
+            "cascade_warnings",
+            "excluded_audit_records",
+            "graph_surface",
+            "audit_surface"
+          ]
+        },
+        "metadata_rbac_naive_rag": {
+          "system_name": "metadata_rbac_naive_rag",
+          "track": "structured",
+          "algorithm_summary": "Independent append-only TF-IDF cosine baseline with chunk-level exact/admin allowed_roles pre-filtering; no deduplication, conflict resolution, temporal/context gates, or graph/audit.",
+          "scenarios_evaluated": 100,
+          "scenarios_not_supported": 0,
+          "conflict": {
+            "supported": false,
+            "precision": "NOT_SUPPORTED",
+            "recall": "NOT_SUPPORTED",
+            "f1": "NOT_SUPPORTED",
+            "exact_action_precision": "NOT_SUPPORTED",
+            "exact_action_recall": "NOT_SUPPORTED",
+            "pair_precision": "NOT_SUPPORTED",
+            "pair_recall": "NOT_SUPPORTED",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "exact_tp": 0,
+            "pair_tp": 0,
+            "pair_fp": 0,
+            "pair_fn": 0
+          },
+          "stale": {
+            "historical_stale_item_rate": 0.4342,
+            "historical_stale_scenario_rate": 0.7381,
+            "historical_stale_items": 33,
+            "historical_retrieved_total": 76,
+            "historical_stale_scenarios": 31,
+            "historical_applicable_scenarios": 42,
+            "time_travel_violation_rate": 0.5,
+            "time_travel_item_rate": 0.5,
+            "time_travel_violated_scenarios": 2,
+            "time_travel_applicable_scenarios": 4,
+            "cascade_unwarned_rate": "NOT_SUPPORTED",
+            "cascade_unwarned_scenarios": 0,
+            "cascade_applicable_scenarios": 9
+          },
+          "duplicate": {
+            "storage_total_reduction_rate": 0.0,
+            "storage_active_reduction_rate": 0.0,
+            "retrieval_duplicate_rate": 0.8462,
+            "public_retrieval_duplicate_rate": 1.0,
+            "total_ingested_events": 41,
+            "unique_stored_records": 41,
+            "active_stored_records": 41,
+            "retrieval_extra_duplicates": 22,
+            "retrieval_duplicate_opportunities": 26
+          },
+          "retrieval": {
+            "overall_accuracy_at_k": 0.36,
+            "raw_recall_at_k": 0.93,
+            "answerable_accuracy_at_k": 0.1857,
+            "abstention_accuracy": 0.7667,
+            "warning_compliance_rate": "NOT_SUPPORTED",
+            "correction_rate_proxy": 0.125,
+            "total_scenarios": 100,
+            "correct_scenarios": 36,
+            "answerable_scenarios": 70,
+            "answerable_correct": 13,
+            "abstention_scenarios": 30,
+            "abstention_correct": 23,
+            "warning_applicable_scenarios": 0,
+            "warning_compliant_scenarios": 0,
+            "correction_applicable_scenarios": 40,
+            "correction_passed_scenarios": 5,
+            "per_category_accuracy_at_k": {
+              "context_switching": 0.1333,
+              "contradictory": 0.25,
+              "dependency_update": 0.4,
+              "duplicate": 0.9333,
+              "outdated_stale": 0.25,
+              "uncertain_unverified": 0.2667
+            }
+          },
+          "update": {
+            "supported": false,
+            "subsequent_action_accuracy": "NOT_SUPPORTED",
+            "modify_accuracy": "NOT_SUPPORTED",
+            "final_status_accuracy": "NOT_SUPPORTED",
+            "subsequent_matches": 0,
+            "subsequent_total": 0,
+            "modify_matches": 0,
+            "modify_total": 0,
+            "status_matches": 0,
+            "status_total": 0
+          },
+          "rbac": {
+            "total_rbac_scenarios": 25,
+            "answer_leakage_rate": 0.0,
+            "selected_leakage_rate": 0.0,
+            "excluded_leakage_rate": "NOT_SUPPORTED",
+            "warnings_leakage_rate": "NOT_SUPPORTED",
+            "graph_leakage_rate": "NOT_SUPPORTED",
+            "audit_leakage_rate": "NOT_SUPPORTED",
+            "overall_surface_leakage_rate": 0.0,
+            "mapped_exclusion_count_accuracy": "NOT_SUPPORTED",
+            "positive_control_retrieval_accuracy": 0.32,
+            "positive_control_warning_accuracy": "NOT_SUPPORTED"
+          },
+          "latency": {
+            "query_count": 100,
+            "mean_ms": 0.0182,
+            "p50_ms": 0.019,
+            "p95_ms": 0.0311,
+            "total_wall_ms": 4.753
+          },
+          "unsupported_capabilities": [
+            "conflict_resolution",
+            "update_status_tracking",
+            "warning_compliance",
+            "cascade_warnings",
+            "excluded_audit_records",
+            "graph_surface",
+            "audit_surface"
+          ]
+        }
+      }
+    },
+    "raw_nl": {
+      "track_name": "raw_nl",
+      "evaluated_scenario_count": 86,
+      "not_supported_scenario_count": 14,
+      "not_supported_scenarios": [
+        {
+          "scenario_id": "STALE-08",
+          "reason": "Multi-clause temporal prose falls back to attribute='fact' under offline _extract_locally()."
+        },
+        {
+          "scenario_id": "STALE-13",
+          "reason": "Unpossessive prose does not extract attribute='review_tier' in offline _extract_locally()."
+        },
+        {
+          "scenario_id": "STALE-19",
+          "reason": "Offline _extract_locally() matches 'Prod' in entity name 'Prod Vault' and injects context_scope={'env': 'prod'}."
+        },
+        {
+          "scenario_id": "CONTRA-07",
+          "reason": "Multi-clause prose uses attribute='fact' offline instead of 'settlement_fee'."
+        },
+        {
+          "scenario_id": "CONTRA-09",
+          "reason": "Offline _extract_locally() matches 'Prod' in entity name 'Prod Cluster' and injects context_scope={'env': 'prod'}."
+        },
+        {
+          "scenario_id": "CONTRA-13",
+          "reason": "Unpossessive prose does not parse attribute='encryption_mode' under offline _extract_locally()."
+        },
+        {
+          "scenario_id": "UNCERT-05",
+          "reason": "Unpossessive rumor prose falls back to attribute='fact' offline."
+        },
+        {
+          "scenario_id": "UNCERT-10",
+          "reason": "Initial prose rumors use attribute='fact' offline and miss CONTEST before e3."
+        },
+        {
+          "scenario_id": "CTX-07",
+          "reason": "Offline _extract_locally() only extracts 'env' scopes, not 'region'."
+        },
+        {
+          "scenario_id": "CTX-08",
+          "reason": "Offline _extract_locally() only extracts 'env' scopes, not 'channel'."
+        },
+        {
+          "scenario_id": "CTX-09",
+          "reason": "Offline _extract_locally() only extracts 'env' scopes, not 'tier'."
+        },
+        {
+          "scenario_id": "CTX-10",
+          "reason": "Multi-key context {'env', 'region'} is not extracted by offline _extract_locally()."
+        },
+        {
+          "scenario_id": "CTX-11",
+          "reason": "Multi-key context {'env', 'region'} is not extracted by offline _extract_locally()."
+        },
+        {
+          "scenario_id": "DEP-06",
+          "reason": "Multi-clause relocation sentence does not match _extract_locally() cleanly."
+        }
+      ],
+      "systems": {
+        "memorymesh": {
+          "system_name": "memorymesh",
+          "track": "raw_nl",
+          "algorithm_summary": "Conflict-aware SQLite+NetworkX memory graph with atomic ingestion, temporal [valid_from, valid_to) & context gates, BFS cascades, and 6-surface RBAC.",
+          "scenarios_evaluated": 86,
+          "scenarios_not_supported": 14,
+          "conflict": {
+            "supported": true,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "exact_action_precision": 1.0,
+            "exact_action_recall": 1.0,
+            "pair_precision": 1.0,
+            "pair_recall": 1.0,
+            "tp": 55,
+            "fp": 0,
+            "fn": 0,
+            "exact_tp": 55,
+            "pair_tp": 55,
+            "pair_fp": 0,
+            "pair_fn": 0
+          },
+          "stale": {
+            "historical_stale_item_rate": 0.0,
+            "historical_stale_scenario_rate": 0.0,
+            "historical_stale_items": 0,
+            "historical_retrieved_total": 37,
+            "historical_stale_scenarios": 0,
+            "historical_applicable_scenarios": 36,
+            "time_travel_violation_rate": 0.0,
+            "time_travel_item_rate": 0.0,
+            "time_travel_violated_scenarios": 0,
+            "time_travel_applicable_scenarios": 4,
+            "cascade_unwarned_rate": 0.0,
+            "cascade_unwarned_scenarios": 0,
+            "cascade_applicable_scenarios": 11
+          },
+          "duplicate": {
+            "storage_total_reduction_rate": 0.5854,
+            "storage_active_reduction_rate": 0.6341,
+            "retrieval_duplicate_rate": 0.0,
+            "public_retrieval_duplicate_rate": 0.0,
+            "total_ingested_events": 41,
+            "unique_stored_records": 17,
+            "active_stored_records": 15,
+            "retrieval_extra_duplicates": 0,
+            "retrieval_duplicate_opportunities": 26
+          },
+          "retrieval": {
+            "overall_accuracy_at_k": 1.0,
+            "raw_recall_at_k": 1.0,
+            "answerable_accuracy_at_k": 1.0,
+            "abstention_accuracy": 1.0,
+            "warning_compliance_rate": 1.0,
+            "correction_rate_proxy": 1.0,
+            "total_scenarios": 86,
+            "correct_scenarios": 86,
+            "answerable_scenarios": 57,
+            "answerable_correct": 57,
+            "abstention_scenarios": 29,
+            "abstention_correct": 29,
+            "warning_applicable_scenarios": 86,
+            "warning_compliant_scenarios": 86,
+            "correction_applicable_scenarios": 34,
+            "correction_passed_scenarios": 34,
+            "per_category_accuracy_at_k": {
+              "context_switching": 1.0,
+              "contradictory": 1.0,
+              "dependency_update": 1.0,
+              "duplicate": 1.0,
+              "outdated_stale": 1.0,
+              "uncertain_unverified": 1.0
+            }
+          },
+          "update": {
+            "supported": true,
+            "subsequent_action_accuracy": 1.0,
+            "modify_accuracy": 1.0,
+            "final_status_accuracy": 1.0,
+            "subsequent_matches": 97,
+            "subsequent_total": 97,
+            "modify_matches": 5,
+            "modify_total": 5,
+            "status_matches": 201,
+            "status_total": 201
+          },
+          "rbac": {
+            "total_rbac_scenarios": 24,
+            "answer_leakage_rate": 0.0,
+            "selected_leakage_rate": 0.0,
+            "excluded_leakage_rate": 0.0,
+            "warnings_leakage_rate": 0.0,
+            "graph_leakage_rate": 0.0,
+            "audit_leakage_rate": 0.0,
+            "overall_surface_leakage_rate": 0.0,
+            "mapped_exclusion_count_accuracy": 1.0,
+            "positive_control_retrieval_accuracy": 1.0,
+            "positive_control_warning_accuracy": 1.0
+          },
+          "latency": {
+            "query_count": 86,
+            "mean_ms": 0.083,
+            "p50_ms": 0.0835,
+            "p95_ms": 0.1222,
+            "total_wall_ms": 304.417
+          },
+          "unsupported_capabilities": []
+        },
+        "naive_rag": {
+          "system_name": "naive_rag",
+          "track": "raw_nl",
+          "algorithm_summary": "Independent flat append-only TF-IDF cosine baseline ignoring RBAC, temporal validity, context scope, conflict resolution, and deduplication.",
+          "scenarios_evaluated": 86,
+          "scenarios_not_supported": 14,
+          "conflict": {
+            "supported": false,
+            "precision": "NOT_SUPPORTED",
+            "recall": "NOT_SUPPORTED",
+            "f1": "NOT_SUPPORTED",
+            "exact_action_precision": "NOT_SUPPORTED",
+            "exact_action_recall": "NOT_SUPPORTED",
+            "pair_precision": "NOT_SUPPORTED",
+            "pair_recall": "NOT_SUPPORTED",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "exact_tp": 0,
+            "pair_tp": 0,
+            "pair_fp": 0,
+            "pair_fn": 0
+          },
+          "stale": {
+            "historical_stale_item_rate": 0.4198,
+            "historical_stale_scenario_rate": 0.8889,
+            "historical_stale_items": 34,
+            "historical_retrieved_total": 81,
+            "historical_stale_scenarios": 32,
+            "historical_applicable_scenarios": 36,
+            "time_travel_violation_rate": 1.0,
+            "time_travel_item_rate": 0.5,
+            "time_travel_violated_scenarios": 4,
+            "time_travel_applicable_scenarios": 4,
+            "cascade_unwarned_rate": "NOT_SUPPORTED",
+            "cascade_unwarned_scenarios": 0,
+            "cascade_applicable_scenarios": 8
+          },
+          "duplicate": {
+            "storage_total_reduction_rate": 0.0,
+            "storage_active_reduction_rate": 0.0,
+            "retrieval_duplicate_rate": 1.0,
+            "public_retrieval_duplicate_rate": 1.0,
+            "total_ingested_events": 41,
+            "unique_stored_records": 41,
+            "active_stored_records": 41,
+            "retrieval_extra_duplicates": 26,
+            "retrieval_duplicate_opportunities": 26
+          },
+          "retrieval": {
+            "overall_accuracy_at_k": 0.1512,
+            "raw_recall_at_k": 0.6628,
+            "answerable_accuracy_at_k": 0.2281,
+            "abstention_accuracy": 0.0,
+            "warning_compliance_rate": "NOT_SUPPORTED",
+            "correction_rate_proxy": 0.1471,
+            "total_scenarios": 86,
+            "correct_scenarios": 13,
+            "answerable_scenarios": 57,
+            "answerable_correct": 13,
+            "abstention_scenarios": 29,
+            "abstention_correct": 0,
+            "warning_applicable_scenarios": 0,
+            "warning_compliant_scenarios": 0,
+            "correction_applicable_scenarios": 34,
+            "correction_passed_scenarios": 5,
+            "per_category_accuracy_at_k": {
+              "context_switching": 0.0,
+              "contradictory": 0.0,
+              "dependency_update": 0.1429,
+              "duplicate": 0.7333,
+              "outdated_stale": 0.0,
+              "uncertain_unverified": 0.0
+            }
+          },
+          "update": {
+            "supported": false,
+            "subsequent_action_accuracy": "NOT_SUPPORTED",
+            "modify_accuracy": "NOT_SUPPORTED",
+            "final_status_accuracy": "NOT_SUPPORTED",
+            "subsequent_matches": 0,
+            "subsequent_total": 0,
+            "modify_matches": 0,
+            "modify_total": 0,
+            "status_matches": 0,
+            "status_total": 0
+          },
+          "rbac": {
+            "total_rbac_scenarios": 24,
+            "answer_leakage_rate": 1.0,
+            "selected_leakage_rate": 1.0,
+            "excluded_leakage_rate": "NOT_SUPPORTED",
+            "warnings_leakage_rate": "NOT_SUPPORTED",
+            "graph_leakage_rate": "NOT_SUPPORTED",
+            "audit_leakage_rate": "NOT_SUPPORTED",
+            "overall_surface_leakage_rate": 1.0,
+            "mapped_exclusion_count_accuracy": "NOT_SUPPORTED",
+            "positive_control_retrieval_accuracy": 0.3333,
+            "positive_control_warning_accuracy": "NOT_SUPPORTED"
+          },
+          "latency": {
+            "query_count": 86,
+            "mean_ms": 0.0216,
+            "p50_ms": 0.02,
+            "p95_ms": 0.0315,
+            "total_wall_ms": 4.374
+          },
+          "unsupported_capabilities": [
+            "rbac_enforcement",
+            "conflict_resolution",
+            "update_status_tracking",
+            "warning_compliance",
+            "cascade_warnings",
+            "excluded_audit_records",
+            "graph_surface",
+            "audit_surface"
+          ]
+        },
+        "metadata_rbac_naive_rag": {
+          "system_name": "metadata_rbac_naive_rag",
+          "track": "raw_nl",
+          "algorithm_summary": "Independent append-only TF-IDF cosine baseline with chunk-level exact/admin allowed_roles pre-filtering; no deduplication, conflict resolution, temporal/context gates, or graph/audit.",
+          "scenarios_evaluated": 86,
+          "scenarios_not_supported": 14,
+          "conflict": {
+            "supported": false,
+            "precision": "NOT_SUPPORTED",
+            "recall": "NOT_SUPPORTED",
+            "f1": "NOT_SUPPORTED",
+            "exact_action_precision": "NOT_SUPPORTED",
+            "exact_action_recall": "NOT_SUPPORTED",
+            "pair_precision": "NOT_SUPPORTED",
+            "pair_recall": "NOT_SUPPORTED",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "exact_tp": 0,
+            "pair_tp": 0,
+            "pair_fp": 0,
+            "pair_fn": 0
+          },
+          "stale": {
+            "historical_stale_item_rate": 0.4219,
+            "historical_stale_scenario_rate": 0.7222,
+            "historical_stale_items": 27,
+            "historical_retrieved_total": 64,
+            "historical_stale_scenarios": 26,
+            "historical_applicable_scenarios": 36,
+            "time_travel_violation_rate": 0.5,
+            "time_travel_item_rate": 0.5,
+            "time_travel_violated_scenarios": 2,
+            "time_travel_applicable_scenarios": 4,
+            "cascade_unwarned_rate": "NOT_SUPPORTED",
+            "cascade_unwarned_scenarios": 0,
+            "cascade_applicable_scenarios": 8
+          },
+          "duplicate": {
+            "storage_total_reduction_rate": 0.0,
+            "storage_active_reduction_rate": 0.0,
+            "retrieval_duplicate_rate": 0.8462,
+            "public_retrieval_duplicate_rate": 1.0,
+            "total_ingested_events": 41,
+            "unique_stored_records": 41,
+            "active_stored_records": 41,
+            "retrieval_extra_duplicates": 22,
+            "retrieval_duplicate_opportunities": 26
+          },
+          "retrieval": {
+            "overall_accuracy_at_k": 0.407,
+            "raw_recall_at_k": 0.9186,
+            "answerable_accuracy_at_k": 0.2281,
+            "abstention_accuracy": 0.7586,
+            "warning_compliance_rate": "NOT_SUPPORTED",
+            "correction_rate_proxy": 0.1471,
+            "total_scenarios": 86,
+            "correct_scenarios": 35,
+            "answerable_scenarios": 57,
+            "answerable_correct": 13,
+            "abstention_scenarios": 29,
+            "abstention_correct": 22,
+            "warning_applicable_scenarios": 0,
+            "warning_compliant_scenarios": 0,
+            "correction_applicable_scenarios": 34,
+            "correction_passed_scenarios": 5,
+            "per_category_accuracy_at_k": {
+              "context_switching": 0.2,
+              "contradictory": 0.2941,
+              "dependency_update": 0.4286,
+              "duplicate": 0.9333,
+              "outdated_stale": 0.2353,
+              "uncertain_unverified": 0.3077
+            }
+          },
+          "update": {
+            "supported": false,
+            "subsequent_action_accuracy": "NOT_SUPPORTED",
+            "modify_accuracy": "NOT_SUPPORTED",
+            "final_status_accuracy": "NOT_SUPPORTED",
+            "subsequent_matches": 0,
+            "subsequent_total": 0,
+            "modify_matches": 0,
+            "modify_total": 0,
+            "status_matches": 0,
+            "status_total": 0
+          },
+          "rbac": {
+            "total_rbac_scenarios": 24,
+            "answer_leakage_rate": 0.0,
+            "selected_leakage_rate": 0.0,
+            "excluded_leakage_rate": "NOT_SUPPORTED",
+            "warnings_leakage_rate": "NOT_SUPPORTED",
+            "graph_leakage_rate": "NOT_SUPPORTED",
+            "audit_leakage_rate": "NOT_SUPPORTED",
+            "overall_surface_leakage_rate": 0.0,
+            "mapped_exclusion_count_accuracy": "NOT_SUPPORTED",
+            "positive_control_retrieval_accuracy": 0.3333,
+            "positive_control_warning_accuracy": "NOT_SUPPORTED"
+          },
+          "latency": {
+            "query_count": 86,
+            "mean_ms": 0.0178,
+            "p50_ms": 0.019,
+            "p95_ms": 0.0315,
+            "total_wall_ms": 4.143
+          },
+          "unsupported_capabilities": [
+            "conflict_resolution",
+            "update_status_tracking",
+            "warning_compliance",
+            "cascade_warnings",
+            "excluded_audit_records",
+            "graph_surface",
+            "audit_surface"
+          ]
+        }
+      }
+    }
+  },
+  "scenario_traces": {
+    "structured": {
+      "memorymesh": {
+        "STALE-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.154
+        },
+        "STALE-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.097
+        },
+        "STALE-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.096
+        },
+        "STALE-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.087
+        },
+        "STALE-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.091
+        },
+        "STALE-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.098
+        },
+        "STALE-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.083
+        },
+        "STALE-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.083
+        },
+        "STALE-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.107
+        },
+        "STALE-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.102
+        },
+        "STALE-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.092
+        },
+        "STALE-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.083
+        },
+        "STALE-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.082
+        },
+        "STALE-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.103
+        },
+        "STALE-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.102
+        },
+        "STALE-16": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.062
+        },
+        "STALE-17": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.066
+        },
+        "STALE-18": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.067
+        },
+        "STALE-19": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.125
+        },
+        "STALE-20": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.061
+        },
+        "CONTRA-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.087
+        },
+        "CONTRA-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.081
+        },
+        "CONTRA-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.091
+        },
+        "CONTRA-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.104
+        },
+        "CONTRA-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.083
+        },
+        "CONTRA-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.088
+        },
+        "CONTRA-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.097
+        },
+        "CONTRA-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.087
+        },
+        "CONTRA-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.089
+        },
+        "CONTRA-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.087
+        },
+        "CONTRA-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.082
+        },
+        "CONTRA-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.081
+        },
+        "CONTRA-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.086
+        },
+        "CONTRA-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 0,
+          "latency_ms": 0.103
+        },
+        "CONTRA-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 0,
+          "latency_ms": 0.092
+        },
+        "CONTRA-16": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.064
+        },
+        "CONTRA-17": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.073
+        },
+        "CONTRA-18": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.092
+        },
+        "CONTRA-19": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.063
+        },
+        "CONTRA-20": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 3,
+          "latency_ms": 0.075
+        },
+        "DUP-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.059
+        },
+        "DUP-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.058
+        },
+        "DUP-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.071
+        },
+        "DUP-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.061
+        },
+        "DUP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.059
+        },
+        "DUP-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.072
+        },
+        "DUP-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.069
+        },
+        "DUP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.073
+        },
+        "DUP-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.075
+        },
+        "DUP-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.067
+        },
+        "DUP-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.064
+        },
+        "DUP-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.106
+        },
+        "DUP-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.045
+        },
+        "DUP-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.049
+        },
+        "DUP-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.079
+        },
+        "UNCERT-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.105
+        },
+        "UNCERT-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.099
+        },
+        "UNCERT-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.091
+        },
+        "UNCERT-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.113
+        },
+        "UNCERT-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.098
+        },
+        "UNCERT-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 0,
+          "latency_ms": 0.102
+        },
+        "UNCERT-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 0,
+          "latency_ms": 0.085
+        },
+        "UNCERT-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 0,
+          "latency_ms": 0.088
+        },
+        "UNCERT-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.133
+        },
+        "UNCERT-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.1
+        },
+        "UNCERT-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.083
+        },
+        "UNCERT-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.076
+        },
+        "UNCERT-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.063
+        },
+        "UNCERT-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.05
+        },
+        "UNCERT-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.043
+        },
+        "CTX-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.085
+        },
+        "CTX-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.082
+        },
+        "CTX-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.097
+        },
+        "CTX-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.099
+        },
+        "CTX-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.087
+        },
+        "CTX-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.09
+        },
+        "CTX-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.084
+        },
+        "CTX-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.115
+        },
+        "CTX-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.09
+        },
+        "CTX-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.091
+        },
+        "CTX-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.087
+        },
+        "CTX-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.086
+        },
+        "CTX-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.075
+        },
+        "CTX-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.067
+        },
+        "CTX-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.06
+        },
+        "DEP-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.12
+        },
+        "DEP-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.122
+        },
+        "DEP-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.118
+        },
+        "DEP-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.108
+        },
+        "DEP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.102
+        },
+        "DEP-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.12
+        },
+        "DEP-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 3,
+          "access_denied_count": 0,
+          "latency_ms": 0.163
+        },
+        "DEP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.129
+        },
+        "DEP-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 3,
+          "access_denied_count": 0,
+          "latency_ms": 0.137
+        },
+        "DEP-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.101
+        },
+        "DEP-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.142
+        },
+        "DEP-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.085
+        },
+        "DEP-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.083
+        },
+        "DEP-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 4,
+          "latency_ms": 0.087
+        },
+        "DEP-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 3,
+          "latency_ms": 0.096
+        }
+      },
+      "naive_rag": {
+        "STALE-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.114
+        },
+        "STALE-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.031
+        },
+        "STALE-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "STALE-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "STALE-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "STALE-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "STALE-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "STALE-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "STALE-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "STALE-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "STALE-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-16": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "STALE-17": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "STALE-18": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "STALE-19": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-20": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "CONTRA-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "CONTRA-16": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-17": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-18": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "CONTRA-19": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-20": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "DUP-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.026
+        },
+        "DUP-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.031
+        },
+        "DUP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "DUP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "DUP-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DUP-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.016
+        },
+        "DUP-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "DUP-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "DUP-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "UNCERT-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.016
+        },
+        "UNCERT-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "UNCERT-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "UNCERT-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "UNCERT-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.029
+        },
+        "UNCERT-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.014
+        },
+        "UNCERT-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.012
+        },
+        "CTX-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CTX-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CTX-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "CTX-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CTX-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CTX-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CTX-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CTX-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "CTX-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CTX-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "CTX-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "CTX-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CTX-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "CTX-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CTX-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "DEP-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "DEP-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DEP-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.026
+        },
+        "DEP-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.027
+        },
+        "DEP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "DEP-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.029
+        },
+        "DEP-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.034
+        },
+        "DEP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.029
+        },
+        "DEP-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.033
+        },
+        "DEP-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DEP-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "DEP-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "DEP-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "DEP-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.034
+        },
+        "DEP-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        }
+      },
+      "metadata_rbac_naive_rag": {
+        "STALE-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "STALE-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.033
+        },
+        "STALE-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "STALE-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "STALE-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "STALE-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "STALE-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "STALE-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "STALE-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "STALE-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-16": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "STALE-17": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "STALE-18": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "STALE-19": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "STALE-20": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "CONTRA-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "CONTRA-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "CONTRA-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "CONTRA-16": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "CONTRA-17": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "CONTRA-18": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "CONTRA-19": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "CONTRA-20": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 3,
+          "latency_ms": 0.002
+        },
+        "DUP-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.026
+        },
+        "DUP-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.031
+        },
+        "DUP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "DUP-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.027
+        },
+        "DUP-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 3,
+          "latency_ms": 0.002
+        },
+        "DUP-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "DUP-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "UNCERT-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "UNCERT-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "UNCERT-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "UNCERT-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "UNCERT-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.024
+        },
+        "UNCERT-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.03
+        },
+        "UNCERT-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "UNCERT-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "UNCERT-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 1,
+          "latency_ms": 0.002
+        },
+        "UNCERT-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 1,
+          "latency_ms": 0.002
+        },
+        "CTX-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.039
+        },
+        "CTX-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.027
+        },
+        "CTX-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.027
+        },
+        "CTX-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "CTX-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "CTX-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "CTX-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.024
+        },
+        "CTX-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.026
+        },
+        "CTX-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.037
+        },
+        "CTX-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "CTX-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.024
+        },
+        "CTX-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 1,
+          "latency_ms": 0.015
+        },
+        "CTX-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "CTX-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 1,
+          "latency_ms": 0.014
+        },
+        "CTX-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "DEP-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DEP-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.031
+        },
+        "DEP-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.029
+        },
+        "DEP-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DEP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DEP-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.03
+        },
+        "DEP-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.036
+        },
+        "DEP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.03
+        },
+        "DEP-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.034
+        },
+        "DEP-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DEP-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.026
+        },
+        "DEP-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 1,
+          "latency_ms": 0.015
+        },
+        "DEP-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 1,
+          "latency_ms": 0.016
+        },
+        "DEP-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 4,
+          "latency_ms": 0.002
+        },
+        "DEP-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 3,
+          "latency_ms": 0.003
+        }
+      }
+    },
+    "raw_nl": {
+      "memorymesh": {
+        "STALE-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.088
+        },
+        "STALE-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.085
+        },
+        "STALE-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.083
+        },
+        "STALE-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.089
+        },
+        "STALE-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.089
+        },
+        "STALE-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.085
+        },
+        "STALE-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.083
+        },
+        "STALE-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.082
+        },
+        "STALE-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.094
+        },
+        "STALE-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.098
+        },
+        "STALE-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.089
+        },
+        "STALE-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.084
+        },
+        "STALE-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.087
+        },
+        "STALE-16": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.066
+        },
+        "STALE-17": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.066
+        },
+        "STALE-18": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.063
+        },
+        "STALE-20": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.064
+        },
+        "CONTRA-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.081
+        },
+        "CONTRA-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.09
+        },
+        "CONTRA-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.089
+        },
+        "CONTRA-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.083
+        },
+        "CONTRA-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.099
+        },
+        "CONTRA-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.109
+        },
+        "CONTRA-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.082
+        },
+        "CONTRA-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.088
+        },
+        "CONTRA-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.078
+        },
+        "CONTRA-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.078
+        },
+        "CONTRA-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 0,
+          "latency_ms": 0.081
+        },
+        "CONTRA-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 0,
+          "latency_ms": 0.082
+        },
+        "CONTRA-16": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.063
+        },
+        "CONTRA-17": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.066
+        },
+        "CONTRA-18": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.061
+        },
+        "CONTRA-19": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.06
+        },
+        "CONTRA-20": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 3,
+          "latency_ms": 0.072
+        },
+        "DUP-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.064
+        },
+        "DUP-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.058
+        },
+        "DUP-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.059
+        },
+        "DUP-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.062
+        },
+        "DUP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.072
+        },
+        "DUP-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.068
+        },
+        "DUP-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.061
+        },
+        "DUP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.063
+        },
+        "DUP-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.066
+        },
+        "DUP-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.093
+        },
+        "DUP-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.067
+        },
+        "DUP-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.089
+        },
+        "DUP-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.041
+        },
+        "DUP-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.055
+        },
+        "DUP-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.079
+        },
+        "UNCERT-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.085
+        },
+        "UNCERT-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.088
+        },
+        "UNCERT-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.077
+        },
+        "UNCERT-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.084
+        },
+        "UNCERT-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 0,
+          "latency_ms": 0.109
+        },
+        "UNCERT-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 0,
+          "latency_ms": 0.085
+        },
+        "UNCERT-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 0,
+          "latency_ms": 0.088
+        },
+        "UNCERT-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.095
+        },
+        "UNCERT-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.098
+        },
+        "UNCERT-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.069
+        },
+        "UNCERT-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.06
+        },
+        "UNCERT-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.045
+        },
+        "UNCERT-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.044
+        },
+        "CTX-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.084
+        },
+        "CTX-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.086
+        },
+        "CTX-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.1
+        },
+        "CTX-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.086
+        },
+        "CTX-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.084
+        },
+        "CTX-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.084
+        },
+        "CTX-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.068
+        },
+        "CTX-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.062
+        },
+        "CTX-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.062
+        },
+        "CTX-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 2,
+          "latency_ms": 0.059
+        },
+        "DEP-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.125
+        },
+        "DEP-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.181
+        },
+        "DEP-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.114
+        },
+        "DEP-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.108
+        },
+        "DEP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 1,
+          "access_denied_count": 0,
+          "latency_ms": 0.101
+        },
+        "DEP-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 3,
+          "access_denied_count": 0,
+          "latency_ms": 0.138
+        },
+        "DEP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.133
+        },
+        "DEP-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 3,
+          "access_denied_count": 0,
+          "latency_ms": 0.127
+        },
+        "DEP-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.112
+        },
+        "DEP-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 2,
+          "access_denied_count": 0,
+          "latency_ms": 0.111
+        },
+        "DEP-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.087
+        },
+        "DEP-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 1,
+          "latency_ms": 0.084
+        },
+        "DEP-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 4,
+          "latency_ms": 0.082
+        },
+        "DEP-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "warning_compliant": true,
+          "selected_count": 0,
+          "access_denied_count": 3,
+          "latency_ms": 0.08
+        }
+      },
+      "naive_rag": {
+        "STALE-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.04
+        },
+        "STALE-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "STALE-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "STALE-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "STALE-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "STALE-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "STALE-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "STALE-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "STALE-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-16": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "STALE-17": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-18": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-20": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "CONTRA-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "CONTRA-16": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-17": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-18": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "CONTRA-19": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-20": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "DUP-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "DUP-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.026
+        },
+        "DUP-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.032
+        },
+        "DUP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "DUP-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DUP-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.016
+        },
+        "DUP-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "DUP-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "DUP-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "UNCERT-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "UNCERT-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "UNCERT-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "UNCERT-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.024
+        },
+        "UNCERT-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "UNCERT-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.014
+        },
+        "UNCERT-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.012
+        },
+        "CTX-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CTX-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CTX-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "CTX-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CTX-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CTX-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CTX-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CTX-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "CTX-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CTX-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "DEP-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "DEP-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.029
+        },
+        "DEP-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.027
+        },
+        "DEP-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DEP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DEP-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.038
+        },
+        "DEP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.03
+        },
+        "DEP-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.033
+        },
+        "DEP-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DEP-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "DEP-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DEP-13": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DEP-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.034
+        },
+        "DEP-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        }
+      },
+      "metadata_rbac_naive_rag": {
+        "STALE-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.026
+        },
+        "STALE-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "STALE-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "STALE-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "STALE-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "STALE-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "STALE-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "STALE-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "STALE-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "STALE-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "STALE-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "STALE-16": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "STALE-17": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "STALE-18": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "STALE-20": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "CONTRA-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "CONTRA-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "CONTRA-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "CONTRA-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "CONTRA-15": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "CONTRA-16": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "CONTRA-17": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "CONTRA-18": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "CONTRA-19": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "CONTRA-20": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 3,
+          "latency_ms": 0.002
+        },
+        "DUP-01": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "DUP-02": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "DUP-03": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.027
+        },
+        "DUP-04": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.033
+        },
+        "DUP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-06": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-07": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-09": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-10": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DUP-11": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.023
+        },
+        "DUP-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "DUP-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 3,
+          "latency_ms": 0.002
+        },
+        "DUP-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "DUP-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "UNCERT-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.019
+        },
+        "UNCERT-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "UNCERT-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.02
+        },
+        "UNCERT-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.017
+        },
+        "UNCERT-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-08": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.024
+        },
+        "UNCERT-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.018
+        },
+        "UNCERT-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "UNCERT-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.002
+        },
+        "UNCERT-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 1,
+          "latency_ms": 0.002
+        },
+        "UNCERT-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 1,
+          "latency_ms": 0.049
+        },
+        "CTX-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.029
+        },
+        "CTX-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "CTX-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.026
+        },
+        "CTX-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.022
+        },
+        "CTX-05": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "CTX-06": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.021
+        },
+        "CTX-12": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 1,
+          "latency_ms": 0.015
+        },
+        "CTX-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "CTX-14": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": false,
+          "selected_count": 1,
+          "filtered_out_count": 1,
+          "latency_ms": 0.015
+        },
+        "CTX-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 2,
+          "latency_ms": 0.003
+        },
+        "DEP-01": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.028
+        },
+        "DEP-02": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.032
+        },
+        "DEP-03": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.029
+        },
+        "DEP-04": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.03
+        },
+        "DEP-05": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 1,
+          "filtered_out_count": 0,
+          "latency_ms": 0.025
+        },
+        "DEP-07": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.038
+        },
+        "DEP-08": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 2,
+          "filtered_out_count": 0,
+          "latency_ms": 0.03
+        },
+        "DEP-09": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 4,
+          "filtered_out_count": 0,
+          "latency_ms": 0.036
+        },
+        "DEP-10": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.029
+        },
+        "DEP-11": {
+          "clean_accuracy_hit": false,
+          "raw_recall_hit": true,
+          "selected_count": 3,
+          "filtered_out_count": 0,
+          "latency_ms": 0.026
+        },
+        "DEP-12": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 1,
+          "latency_ms": 0.016
+        },
+        "DEP-13": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 1,
+          "latency_ms": 0.016
+        },
+        "DEP-14": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 4,
+          "latency_ms": 0.003
+        },
+        "DEP-15": {
+          "clean_accuracy_hit": true,
+          "raw_recall_hit": true,
+          "selected_count": 0,
+          "filtered_out_count": 3,
+          "latency_ms": 0.003
+        }
+      }
+    }
+  }
+}
