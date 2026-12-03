@@ -26,6 +26,8 @@ from memorymesh.models import (
     MemoryNode,
     MemoryStatus,
     ResolutionAction,
+    ResolutionSummary,
+    SourceAuthority,
     SourceProvenance,
     utc_now,
 )
@@ -41,9 +43,29 @@ _NEGATION_RE = re.compile(
 _MODIFY_PUNCTUATION = (",", ";", ":", "(")
 
 ALLOWED_RESOLVER_ROLES = frozenset({
-      "admin",
-      "compliance_auditor",
-      "reviewer"
+    "admin",
+    "compliance_auditor",
+    "reviewer",
+})
+
+ELEVATED_INGEST_ROLES = frozenset({
+    "admin",
+    "compliance_auditor",
+    "devops_lead",
+    "security_admin",
+    "reviewer",
+})
+
+ELEVATED_AUTHORITIES = frozenset({
+    SourceAuthority.UNVERIFIED_EXTERNAL,
+    SourceAuthority.CHAT_CLAIM,
+    SourceAuthority.DOCUMENTATION,
+    SourceAuthority.AUTHENTICATED_USER,
+})
+
+LOW_PRIVILEGE_AUTHORITIES = frozenset({
+    SourceAuthority.UNVERIFIED_EXTERNAL,
+    SourceAuthority.CHAT_CLAIM,
 })
 
 class MemoryEngine:
@@ -72,7 +94,7 @@ class MemoryEngine:
     @staticmethod
     def _normalize(text: str) -> str:
         """Normalize strings for clean value comparisons."""
-        return text.strip().lower()
+        return " ".join(text.split()).lower()
 
     @staticmethod
     def _ensure_utc(dt: datetime) -> datetime:
@@ -169,6 +191,113 @@ class MemoryEngine:
 
         return role
 
+    @staticmethod
+    def _allowed_authorities_for_role(caller_role: str) -> frozenset[SourceAuthority]:
+        """Return permitted SourceAuthority tiers for `caller_role`."""
+        if caller_role == "admin":
+            return frozenset(SourceAuthority)
+        if caller_role in ELEVATED_INGEST_ROLES:
+            return ELEVATED_AUTHORITIES
+        return LOW_PRIVILEGE_AUTHORITIES
+
+    def _authorize_ingest_request(
+        self,
+        caller_role: str,
+        provenance: SourceProvenance,
+        explicit_allowed_roles: Optional[list[str]],
+    ) -> None:
+        """
+        Enforce provenance, verification, and target ACL write permissions for `caller_role`.
+        Logs UNAUTHORIZED_INGEST without leaking claim contents or restricted roles.
+        """
+        if caller_role == "admin":
+            return
+
+        if provenance.verified:
+            self.store.log_audit(
+                "UNAUTHORIZED_INGEST",
+                None,
+                f"Rejected ingest by role '{caller_role}': verified provenance requires admin.",
+            )
+            raise PermissionError(
+                f"Caller role '{caller_role}' is not authorized to assert verified provenance."
+            )
+
+        allowed_sources = self._allowed_authorities_for_role(caller_role)
+        if provenance.source_type not in allowed_sources:
+            self.store.log_audit(
+                "UNAUTHORIZED_INGEST",
+                None,
+                (
+                    f"Rejected ingest by role '{caller_role}': "
+                    f"source_type '{provenance.source_type.value}' is not permitted."
+                ),
+            )
+            raise PermissionError(
+                f"Caller role '{caller_role}' is not authorized to assign "
+                f"source_type '{provenance.source_type.value}'."
+            )
+
+        if explicit_allowed_roles is not None:
+            if caller_role in ("all", "public"):
+                writable = "all" in explicit_allowed_roles
+            else:
+                writable = (
+                    "all" in explicit_allowed_roles
+                    or caller_role in explicit_allowed_roles
+                )
+            if not writable:
+                self.store.log_audit(
+                    "UNAUTHORIZED_INGEST",
+                    None,
+                    f"Rejected ingest by role '{caller_role}': cannot write restricted target roles.",
+                )
+                raise PermissionError(
+                    f"Caller role '{caller_role}' is not authorized to write memories "
+                    f"with inaccessible allowed_roles."
+                )
+
+    def _authorize_same_scope_write(
+        self,
+        caller_role: Optional[str],
+        same_scope: list[MemoryNode],
+        explicit_allowed_roles: Optional[list[str]],
+        *,
+        log_failure: bool = True,
+    ) -> None:
+        """
+        Prevent non-admin callers from overwriting, superseding, modifying, or widening
+        existing same-scope restricted memories.
+        """
+        if caller_role is None or caller_role == "admin" or not same_scope:
+            return
+
+        if any(not node.is_accessible_to(caller_role) for node in same_scope):
+            if log_failure:
+                self.store.log_audit(
+                    "UNAUTHORIZED_INGEST",
+                    None,
+                    f"Rejected write by role '{caller_role}' targeting inaccessible [REDACTED] memory.",
+                )
+            raise PermissionError(
+                f"Caller role '{caller_role}' is not authorized to modify or overwrite restricted memories."
+            )
+
+        restricted_nodes = [n for n in same_scope if "all" not in n.allowed_roles]
+        if restricted_nodes and explicit_allowed_roles is not None:
+            common_roles = set.intersection(*(set(n.allowed_roles) for n in restricted_nodes))
+            requested_roles = set(explicit_allowed_roles)
+            if "all" in requested_roles or not requested_roles.issubset(common_roles):
+                if log_failure:
+                    self.store.log_audit(
+                        "UNAUTHORIZED_INGEST",
+                        None,
+                        f"Rejected role widening attempt by role '{caller_role}' on [REDACTED] memory.",
+                    )
+                raise PermissionError(
+                    f"Caller role '{caller_role}' cannot widen access roles on restricted memories."
+                )
+
     def ingest(
         self,
         content: str,
@@ -183,6 +312,7 @@ class MemoryEngine:
         is_modification: bool = False,
         reference_time: Optional[datetime] = None,
         parse_nl: bool = False,
+        caller_role: Optional[str] = None,
     ) -> IngestionResult:
         """
         Ingest a new memory statement and resolve any duplicates, context splits,
@@ -190,7 +320,29 @@ class MemoryEngine:
 
         When `parse_nl=True`, uses deterministic NL temporal and context parsing
         (refusing to invent dates or guess ambiguous scopes).
+        When `caller_role` is provided, enforces write, provenance, and role-widening RBAC.
         """
+        explicit_allowed_roles = list(allowed_roles) if allowed_roles is not None else None
+        if caller_role is not None:
+            self._authorize_ingest_request(caller_role, provenance, explicit_allowed_roles)
+            if depends_on_ids:
+                for dep_id in depends_on_ids:
+                    dep_node = self.store.get_node(dep_id)
+                    if dep_node is None:
+                        raise ValueError(f"Unknown dependency node_id '{dep_id}'.")
+                    if caller_role != "admin" and not dep_node.is_accessible_to(caller_role):
+                        self.store.log_audit(
+                            "UNAUTHORIZED_INGEST",
+                            None,
+                            (
+                                f"Rejected ingest by role '{caller_role}': "
+                                "cannot link to [REDACTED] restricted dependency."
+                            ),
+                        )
+                        raise PermissionError(
+                            f"Caller role '{caller_role}' cannot link to restricted dependency."
+                        )
+
         if parse_nl:
             nl_claim = extract_nl_claim(content, reference_time=reference_time)
             if context_scope is None and nl_claim.context.ambiguous:
@@ -230,7 +382,6 @@ class MemoryEngine:
                 claim_attr = attribute or extracted["attribute"]
                 claim_value = value or extracted["value"]
                 claim_scope = context_scope if context_scope is not None else extracted.get("context_scope", {})
-        explicit_allowed_roles = list(allowed_roles) if allowed_roles is not None else None
         roles = explicit_allowed_roles if explicit_allowed_roles is not None else ["all"]
 
         # Seed corroborating_sources with the originating source_id so self-repeats are ignored
@@ -241,13 +392,25 @@ class MemoryEngine:
 
         initial_conf = round(min(MAX_CONFIDENCE, provenance.source_type.weight()), 4)
 
+        # Pre-check same-scope write RBAC outside transaction so rejected audit records persist
+        in_outer_tx = bool(getattr(self.store, "_in_transaction", False))
+        if caller_role is not None and not in_outer_tx:
+            pre_candidates = [
+                n
+                for n in self.store.find_by_entity_attribute(claim_entity, claim_attr)
+                if n.status in (MemoryStatus.ACTIVE, MemoryStatus.CONTESTED, MemoryStatus.NEEDS_REVIEW)
+                and n.context_scope == claim_scope
+            ]
+            self._authorize_same_scope_write(
+                caller_role,
+                pre_candidates,
+                explicit_allowed_roles,
+                log_failure=True,
+            )
+
         # Start the SQLite write transaction *after* claim extraction so optional
         # external LLM network calls never hold a database lock.
-        tx_context = (
-            nullcontext()
-            if getattr(self.store, "_in_transaction", False)
-            else self.store.transaction()
-        )
+        tx_context = nullcontext() if in_outer_tx else self.store.transaction()
         with tx_context:
             return self._ingest_within_transaction(
                 content=content,
@@ -262,6 +425,7 @@ class MemoryEngine:
                 initial_conf=initial_conf,
                 depends_on_ids=depends_on_ids,
                 is_modification=is_modification,
+                caller_role=caller_role,
             )
 
     def _ingest_within_transaction(
@@ -278,6 +442,7 @@ class MemoryEngine:
         initial_conf: float,
         depends_on_ids: Optional[list[str]],
         is_modification: bool,
+        caller_role: Optional[str] = None,
     ) -> IngestionResult:
         """Execute conflict detection and all graph writes inside one atomic transaction."""
         # 2. Find existing active, contested, or needs_review candidates for (entity, attribute)
@@ -312,6 +477,12 @@ class MemoryEngine:
 
         # Separate candidates into same-context vs different-context
         same_scope = [n for n in candidates if n.context_scope == claim_scope]
+        self._authorize_same_scope_write(
+            caller_role,
+            same_scope,
+            explicit_allowed_roles,
+            log_failure=False,
+        )
 
         # Branch B: Different context scope -> COEXIST alongside existing memories
         if not same_scope:
@@ -381,7 +552,7 @@ class MemoryEngine:
                     claim_attr=claim_attr,
                     claim_value=claim_value,
                     claim_scope=claim_scope,
-                    roles=roles,
+                    roles=self._resolve_modify_roles(explicit_allowed_roles, same_scope),
                     event_time=event_time,
                     initial_conf=initial_conf,
                     depends_on_ids=depends_on_ids,
@@ -440,6 +611,14 @@ class MemoryEngine:
                 f"(confidence {old_conf:.4f} -> {target.confidence:.4f})."
             )
             self.store.update_node(target)
+            if "all" in target.allowed_roles:
+                merge_detail = target.decision_reason
+            else:
+                merge_detail = (
+                    f"Corroborated [REDACTED] restricted memory by distinct source '{provenance.source_id}' "
+                    f"(confidence {old_conf:.4f} -> {target.confidence:.4f})."
+                )
+            self.store.log_audit("CORROBORATE_MERGE", target.id, merge_detail)
             return IngestionResult(
                 action=ResolutionAction.MERGE,
                 primary_node=target,
@@ -589,13 +768,14 @@ class MemoryEngine:
 
         # D2: Incoming source has STRICTLY LOWER authority -> REJECT incoming claim
         if incoming_weight < max_existing_weight:
+            reject_roles = self._resolve_modify_roles(explicit_allowed_roles, same_scope)
             rejected_node = self._create_and_link_dependencies(
                 content=content,
                 entity=claim_entity,
                 attribute=claim_attr,
                 value=claim_value,
                 context_scope=claim_scope,
-                allowed_roles=roles,
+                allowed_roles=reject_roles,
                 valid_from=event_time,
                 status=MemoryStatus.REJECTED,
                 confidence=initial_conf,
@@ -628,19 +808,20 @@ class MemoryEngine:
             )
 
         # D3: Equal-Authority Conflict Policy (Decision 1A) -> Quarantine BOTH as CONTESTED
+        contest_roles = self._resolve_modify_roles(explicit_allowed_roles, same_scope)
         contested_new = self._create_and_link_dependencies(
             content=content,
             entity=claim_entity,
             attribute=claim_attr,
             value=claim_value,
             context_scope=claim_scope,
-            allowed_roles=roles,
+            allowed_roles=contest_roles,
             valid_from=event_time,
             status=MemoryStatus.CONTESTED,
             confidence=initial_conf,
             provenance=provenance,
             decision_reason=(
-                f"Quarantined as CONTESTED: conflicts with equal-authority memory "
+                f"Quarantined as CONTESTED (human review required): conflicts with equal-authority memory "
                 f"({provenance.source_type.value}, weight={incoming_weight:.2f})."
             ),
             depends_on_ids=depends_on_ids,
@@ -651,7 +832,7 @@ class MemoryEngine:
         for existing in same_scope:
             existing.status = MemoryStatus.CONTESTED
             existing.decision_reason = (
-                f"Quarantined as CONTESTED due to equal-authority conflict with {contested_new.id}."
+                f"Quarantined as CONTESTED (human review required) due to equal-authority conflict with {contested_new.id}."
             )
             self.store.update_node(existing)
             affected_contested.append(existing)
@@ -676,69 +857,204 @@ class MemoryEngine:
             edges_created=edges_contested,
             explanation=(
                 f"Quarantined {len(affected_contested) + 1} equal-authority conflicting "
-                f"memories as CONTESTED; neither was superseded."
+                f"memories as CONTESTED; neither was superseded — human review required."
             ),
         )
+
+    def _authorize_resolution_targets(
+        self,
+        reviewer_id: str,
+        reviewer_role: str,
+        winner: MemoryNode,
+        losers: list[MemoryNode],
+        *,
+        log_failure: bool = True,
+    ) -> None:
+        """
+        Verify reviewer has read/resolve access to BOTH winner and all competing losers.
+        Never includes restricted IDs, values, entities, or roles in errors or audit logs.
+        """
+        if not winner.is_accessible_to(reviewer_role):
+            if log_failure:
+                self.store.log_audit(
+                    "FORBIDDEN_RESOLVE",
+                    None,
+                    f"Reviewer '{reviewer_id}' ({reviewer_role}) lacks access to [REDACTED] winner node.",
+                )
+            raise PermissionError(
+                f"Reviewer '{reviewer_id}' is not authorized to resolve this memory."
+            )
+
+        if any(not loser.is_accessible_to(reviewer_role) for loser in losers):
+            if log_failure:
+                self.store.log_audit(
+                    "FORBIDDEN_RESOLVE",
+                    None,
+                    f"Reviewer '{reviewer_id}' ({reviewer_role}) lacks access to [REDACTED] competing node(s).",
+                )
+            raise PermissionError(
+                f"Reviewer '{reviewer_id}' is not authorized to resolve conflicts involving restricted memories."
+            )
 
     def resolve_contested(self, winner_node_id: str, reviewer_id: str) -> MemoryNode:
         """
         Human-in-the-loop resolution for CONTESTED memories.
+        Returns the promoted ACTIVE winner MemoryNode.
+        """
+        return self.resolve_contested_detailed(
+            winner_node_id=winner_node_id,
+            reviewer_id=reviewer_id,
+        ).winner_node
 
-        Authenticates the reviewer first (outside the transaction so rejected attempts
-        remain in audit_log), then atomically promotes the winner to ACTIVE, marks
-        competing same-scope CONTESTED nodes as HISTORICAL, creates SUPERSEDES edges,
-        flags downstream dependents as NEEDS_REVIEW, and logs the resolution.
+    def resolve_contested_detailed(
+        self, winner_node_id: str, reviewer_id: str
+    ) -> ResolutionSummary:
+        """
+        Human-in-the-loop resolution for CONTESTED memories returning full details.
+
+        Authenticates the reviewer and validates target accessibility first (outside the
+        transaction so rejected attempts remain in audit_log), then atomically promotes
+        the winner to ACTIVE, marks competing same-scope CONTESTED nodes as HISTORICAL,
+        creates SUPERSEDES edges, flags downstream dependents as NEEDS_REVIEW, and logs.
         """
         # 1. Authenticate & authorize reviewer outside the transaction so failed attempts persist
         reviewer_role = self._authorize_reviewer(reviewer_id)
 
-        with self.store.transaction():
+        in_outer_tx = bool(getattr(self.store, "_in_transaction", False))
+        if not in_outer_tx:
+            pre_winner = self.store.get_node(winner_node_id)
+            if pre_winner is not None:
+                pre_losers = [
+                    node
+                    for node in self.store.find_by_entity_attribute(
+                        pre_winner.entity, pre_winner.attribute
+                    )
+                    if node.id != pre_winner.id
+                    and node.status == MemoryStatus.CONTESTED
+                    and node.context_scope == pre_winner.context_scope
+                ]
+                self._authorize_resolution_targets(
+                    reviewer_id,
+                    reviewer_role,
+                    pre_winner,
+                    pre_losers,
+                    log_failure=True,
+                )
+
+        tx_context = nullcontext() if in_outer_tx else self.store.transaction()
+        with tx_context:
             # 2. Fetch and validate the requested winner node
             winner = self.store.get_node(winner_node_id)
             if winner is None:
                 raise ValueError(f"Memory node '{winner_node_id}' does not exist.")
-            if winner.status != MemoryStatus.CONTESTED:
-                raise ValueError(
-                    f"Memory node '{winner_node_id}' has status '{winner.status.value}', "
-                    f"but must be 'contested' to resolve."
-                )
 
             # 3. Find competing CONTESTED nodes with same (entity, attribute, context_scope)
             candidates = self.store.find_by_entity_attribute(winner.entity, winner.attribute)
-            losers = [
+            other_contested = [
                 node
                 for node in candidates
                 if node.id != winner.id
                 and node.status == MemoryStatus.CONTESTED
                 and node.context_scope == winner.context_scope
             ]
-            if not losers:
+            # Re-verify accessibility inside transaction before inspecting status/losers
+            self._authorize_resolution_targets(
+                reviewer_id,
+                reviewer_role,
+                winner,
+                other_contested,
+                log_failure=False,
+            )
+
+            if winner.status != MemoryStatus.CONTESTED:
+                raise ValueError(
+                    f"Memory node '{winner_node_id}' has status '{winner.status.value}', "
+                    f"but must be 'contested' to resolve."
+                )
+            if not other_contested:
                 raise ValueError(
                     f"No competing contested memories found for '{winner_node_id}' "
                     f"in context scope {winner.context_scope}."
                 )
 
-            resolved_at = utc_now()
+            winner_norm = self._normalize(winner.value)
+            agreeing_nodes = [
+                n for n in other_contested if self._normalize(n.value) == winner_norm
+            ]
+            contradicting_losers = [
+                n for n in other_contested if self._normalize(n.value) != winner_norm
+            ]
+            losers = [*contradicting_losers, *agreeing_nodes]
 
-            # 4. Promote winner to ACTIVE (preserve provenance.verified as-is)
+            winner_vf = self._ensure_utc(winner.valid_from)
+
+            # 4. Promote winner to ACTIVE (merge distinct agreeing sources without faking verified)
+            if agreeing_nodes:
+                merged_sources = self._collect_distinct_sources(
+                    [winner, *agreeing_nodes], winner.provenance
+                )
+                winner.provenance = winner.provenance.model_copy(
+                    update={"corroborating_sources": merged_sources}
+                )
+                winner.corroboration_count = max(
+                    winner.corroboration_count, len(merged_sources)
+                )
+
             winner.status = MemoryStatus.ACTIVE
             winner.decision_reason = (
                 f"Resolved contested conflict by '{reviewer_id}' (role='{reviewer_role}'); "
-                f"superseded {len(losers)} competing memory(ies)."
+                f"superseded {len(contradicting_losers)} competing memory(ies)"
+                + (
+                    f" and merged {len(agreeing_nodes)} corroborating claim(s)."
+                    if agreeing_nodes
+                    else "."
+                )
             )
             self.store.update_node(winner)
 
-            # 5. Mark losing contested nodes HISTORICAL, link SUPERSEDES edges, and cascade
-            for loser in losers:
+            edges_created: list[MemoryEdge] = []
+            cascade_alerts: list[str] = []
+
+            # 5a. Archive agreeing sibling claims as HISTORICAL via CORROBORATES (no contradictory cascade)
+            for sibling in agreeing_nodes:
+                sibling_vf = self._ensure_utc(sibling.valid_from)
+                sibling.status = MemoryStatus.HISTORICAL
+                sibling.valid_to = winner_vf if winner_vf > sibling_vf else sibling_vf
+                sibling.decision_reason = (
+                    f"Marked HISTORICAL as corroborating claim after conflict resolution by '{reviewer_id}' "
+                    f"(role='{reviewer_role}'); agreed with winner {winner.id}."
+                )
+                self.store.update_node(sibling)
+
+                edge = self.store.add_edge(
+                    MemoryEdge(
+                        source_node_id=winner.id,
+                        target_node_id=sibling.id,
+                        edge_type=EdgeType.CORROBORATES,
+                        reason=(
+                            f"Manual conflict resolution by '{reviewer_id}' ({reviewer_role}): "
+                            f"'{winner.value}' corroborated matching claim '{sibling.value}'"
+                        ),
+                    )
+                )
+                edges_created.append(edge)
+
+            # 5b. Archive contradicting losing nodes as HISTORICAL preserving timeline accuracy,
+            #     link SUPERSEDES edges, and cascade NEEDS_REVIEW to dependents.
+            for loser in contradicting_losers:
+                loser_vf = self._ensure_utc(loser.valid_from)
                 loser.status = MemoryStatus.HISTORICAL
-                loser.valid_to = resolved_at
+                # If newer claim wins -> loser was valid up to winner.valid_from ([loser_vf, winner_vf)).
+                # If older/same-time claim wins -> close loser's active window at loser_vf ([loser_vf, loser_vf))
+                # so time-travel queries never return an overridden claim after its timestamp.
+                loser.valid_to = winner_vf if winner_vf > loser_vf else loser_vf
                 loser.decision_reason = (
                     f"Marked HISTORICAL after conflict resolution by '{reviewer_id}' "
                     f"(role='{reviewer_role}'); superseded by {winner.id}."
                 )
                 self.store.update_node(loser)
 
-                self.store.add_edge(
+                edge = self.store.add_edge(
                     MemoryEdge(
                         source_node_id=winner.id,
                         target_node_id=loser.id,
@@ -749,8 +1065,15 @@ class MemoryEngine:
                         ),
                     )
                 )
+                edges_created.append(edge)
 
-                self._cascade_dependents(loser, winner)
+                flagged_deps, dep_alerts = self._cascade_dependents(loser, winner)
+                restricted_dep_ids = {
+                    d.id for d in flagged_deps if not d.is_accessible_to(reviewer_role)
+                }
+                for alert in dep_alerts:
+                    if not any(rid in alert for rid in restricted_dep_ids):
+                        cascade_alerts.append(alert)
 
             # 6. Record clear resolution audit entry inside the same atomic transaction
             involved_nodes = (winner, *losers)
@@ -769,7 +1092,79 @@ class MemoryEngine:
                 )
             self.store.log_audit("RESOLVE_CONTESTED", audit_node_id, audit_detail)
 
-        return winner
+            loser_summary = ", ".join(f"'{l.value}' ({l.id})" for l in contradicting_losers)
+            agree_summary = ", ".join(f"'{a.value}' ({a.id})" for a in agreeing_nodes)
+            explanation = (
+                f"Reviewer '{reviewer_id}' ({reviewer_role}) promoted '{winner.value}' ({winner.id}) "
+                f"to ACTIVE for {winner.entity}.{winner.attribute} and archived {len(contradicting_losers)} competing "
+                f"claim(s) [{loser_summary}] as HISTORICAL via SUPERSEDES"
+                + (
+                    f" (and corroborated {len(agreeing_nodes)} matching claim(s) [{agree_summary}] via CORROBORATES)."
+                    if agreeing_nodes
+                    else "."
+                )
+            )
+
+        return ResolutionSummary(
+            status="resolved",
+            winner_node=winner,
+            loser_nodes=losers,
+            edges_created=edges_created,
+            cascade_alerts=cascade_alerts,
+            explanation=explanation,
+        )
+
+    def verify_node(self, node_id: str, reviewer_id: str) -> MemoryNode:
+        """
+        Mark a NEEDS_REVIEW downstream memory as verified and return it to ACTIVE.
+        Enforces reviewer authorization and node-level RBAC before inspecting status.
+        """
+        reviewer_role = self._authorize_reviewer(reviewer_id)
+
+        in_outer_tx = bool(getattr(self.store, "_in_transaction", False))
+        if not in_outer_tx:
+            pre_node = self.store.get_node(node_id)
+            if pre_node is not None and not pre_node.is_accessible_to(reviewer_role):
+                self.store.log_audit(
+                    "FORBIDDEN_VERIFY",
+                    None,
+                    f"Reviewer '{reviewer_id}' ({reviewer_role}) lacks access to [REDACTED] node.",
+                )
+                raise PermissionError(
+                    f"Reviewer '{reviewer_id}' is not authorized to verify this memory."
+                )
+
+        tx_context = nullcontext() if in_outer_tx else self.store.transaction()
+        with tx_context:
+            node = self.store.get_node(node_id)
+            if node is None:
+                raise ValueError(f"Memory node '{node_id}' does not exist.")
+            if not node.is_accessible_to(reviewer_role):
+                raise PermissionError(
+                    f"Reviewer '{reviewer_id}' is not authorized to verify this memory."
+                )
+            if node.status != MemoryStatus.NEEDS_REVIEW:
+                raise ValueError(
+                    f"Memory node '{node_id}' has status '{node.status.value}', "
+                    f"but must be 'needs_review' to verify."
+                )
+
+            node.status = MemoryStatus.ACTIVE
+            node.decision_reason = (
+                f"Verified after upstream review by '{reviewer_id}' (role='{reviewer_role}')."
+            )
+            self.store.update_node(node)
+            if "all" in node.allowed_roles:
+                audit_detail = (
+                    f"Reviewer '{reviewer_id}' ({reviewer_role}) verified {node.entity}.{node.attribute} "
+                    f"({node.id}) back to ACTIVE."
+                )
+            else:
+                audit_detail = (
+                    f"Reviewer '{reviewer_id}' ({reviewer_role}) verified [REDACTED] restricted memory to ACTIVE."
+                )
+            self.store.log_audit("VERIFY_NODE", node.id, audit_detail)
+            return node
 
     @staticmethod
     def _multi_node_audit_node_id(nodes: tuple[MemoryNode, ...]) -> Optional[str]:
@@ -1122,7 +1517,7 @@ class MemoryEngine:
             confidence=initial_conf,
             provenance=provenance,
             decision_reason=(
-                f"Quarantined as CONTESTED: matches disputed claim '{claim_value}' "
+                f"Quarantined as CONTESTED (human review required): matches disputed claim '{claim_value}' "
                 f"while equal-authority conflict remains unresolved."
             ),
             depends_on_ids=depends_on_ids,
@@ -1159,7 +1554,7 @@ class MemoryEngine:
             edges_created=edges_contested,
             explanation=(
                 f"Claim '{claim_value}' remains CONTESTED; equal-authority source "
-                f"cannot resolve an active dispute."
+                f"cannot resolve an active dispute — human review required."
             ),
         )
 

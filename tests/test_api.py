@@ -58,6 +58,7 @@ def test_ingest_validation_and_error_handling(api_client: TestClient):
             "source_id": "doc_1",
             "source_type": "documentation",
             "valid_from": "2026-11-10T09:00:00Z",
+            "caller_role": "devops_lead",
         },
     )
     assert r1.status_code == 200
@@ -70,6 +71,7 @@ def test_ingest_validation_and_error_handling(api_client: TestClient):
             "source_type": "verified_system",
             "verified": True,
             "valid_from": "2026-10-01T09:00:00Z",
+            "caller_role": "admin",
         },
     )
     assert r_past.status_code == 400
@@ -84,6 +86,7 @@ def test_ingest_query_conflict_resolution_and_cascade_workflow(api_client: TestC
             "content": "Gateway Service uses Python 3.10.",
             "source_id": "wiki",
             "source_type": "documentation",
+            "caller_role": "devops_lead",
         },
     )
     assert base.status_code == 200
@@ -100,6 +103,7 @@ def test_ingest_query_conflict_resolution_and_cascade_workflow(api_client: TestC
             "source_type": "verified_system",
             "verified": True,
             "depends_on_ids": [base_id],
+            "caller_role": "admin",
         },
     )
     assert child.status_code == 200
@@ -111,6 +115,7 @@ def test_ingest_query_conflict_resolution_and_cascade_workflow(api_client: TestC
             "source_id": "ci_webhook",
             "source_type": "verified_system",
             "verified": True,
+            "caller_role": "admin",
         },
     )
     assert upgrade.status_code == 200
@@ -133,6 +138,7 @@ def test_ingest_query_conflict_resolution_and_cascade_workflow(api_client: TestC
             "content": "Account 404's tier is GOLD.",
             "source_id": "analyst_1",
             "source_type": "authenticated_user",
+            "caller_role": "compliance_auditor",
         },
     )
     c2 = api_client.post(
@@ -141,6 +147,7 @@ def test_ingest_query_conflict_resolution_and_cascade_workflow(api_client: TestC
             "content": "Account 404's tier is PLATINUM.",
             "source_id": "analyst_2",
             "source_type": "authenticated_user",
+            "caller_role": "compliance_auditor",
         },
     )
     assert c2.status_code == 200
@@ -194,12 +201,13 @@ def test_rbac_enforced_across_all_api_endpoints(api_client: TestClient):
             "source_type": "verified_system",
             "verified": True,
             "allowed_roles": ["all"],
+            "caller_role": "admin",
         },
     )
     assert pub.status_code == 200
 
-    # Unauthorized caller_role on ingest receives redacted node summary
-    priv = api_client.post(
+    # Unauthorized caller_role on ingest (restricted target + privileged provenance) is rejected 403
+    unauth_priv = api_client.post(
         "/ingest",
         json={
             "content": f"Vault 88's root token is {secret}.",
@@ -210,9 +218,23 @@ def test_rbac_enforced_across_all_api_endpoints(api_client: TestClient):
             "caller_role": "support_agent",
         },
     )
+    assert unauth_priv.status_code == 403
+    assert secret not in unauth_priv.text
+
+    # Authorized admin ingests the restricted verified_system secret cleanly
+    priv = api_client.post(
+        "/ingest",
+        json={
+            "content": f"Vault 88's root token is {secret}.",
+            "source_id": "vault_daemon",
+            "source_type": "verified_system",
+            "verified": True,
+            "allowed_roles": ["compliance_auditor"],
+            "caller_role": "admin",
+        },
+    )
     assert priv.status_code == 200
-    assert secret not in priv.text
-    assert priv.json()["primary_node"]["id"] == "[REDACTED]"
+    assert priv.json()["primary_node"]["allowed_roles"] == ["compliance_auditor"]
 
     # Create a second restricted contested claim as compliance_auditor
     c_a = api_client.post(
@@ -310,7 +332,7 @@ def test_benchmark_report_endpoint_read_only_and_missing_404(api_client: TestCli
 
 def test_dashboard_refresh_views_and_role_switch_reload(api_client: TestClient):
     """Changing caller_role reloads Graph and Audit views strictly scoped to that role."""
-    api_client.post(
+    pub = api_client.post(
         "/ingest",
         json={
             "content": "Public Gateway uses Python 3.12.",
@@ -318,19 +340,22 @@ def test_dashboard_refresh_views_and_role_switch_reload(api_client: TestClient):
             "source_type": "verified_system",
             "verified": True,
             "allowed_roles": ["all"],
+            "caller_role": "admin",
         },
     )
+    assert pub.status_code == 200
     r2 = api_client.post(
         "/ingest",
         json={
             "content": "Audit Vault's key is AUDIT_ONLY_KEY_42.",
             "source_id": "vault",
-            "source_type": "verified_system",
-            "verified": True,
+            "source_type": "authenticated_user",
+            "verified": False,
             "allowed_roles": ["compliance_auditor"],
             "caller_role": "compliance_auditor",
         },
     )
+    assert r2.status_code == 200
     restricted_id = r2.json()["primary_node"]["id"]
 
     g_public = api_client.get("/graph", params={"caller_role": "support_agent"}).json()
@@ -702,6 +727,7 @@ def test_opt_in_nl_ingest_and_query_preserving_structured_defaults(api_client: T
             "content": "Legacy Service uses Python 3.10.",
             "source_id": "wiki",
             "source_type": "documentation",
+            "caller_role": "devops_lead",
         },
     )
     assert default_ing.status_code == 200
@@ -715,6 +741,7 @@ def test_opt_in_nl_ingest_and_query_preserving_structured_defaults(api_client: T
             "source_id": "ci",
             "source_type": "verified_system",
             "parse_nl": True,
+            "caller_role": "admin",
         },
     )
     assert ungrounded_ing.status_code == 400
@@ -727,6 +754,7 @@ def test_opt_in_nl_ingest_and_query_preserving_structured_defaults(api_client: T
             "source_type": "verified_system",
             "parse_nl": True,
             "reference_time": "2026-12-02T10:00:00Z",
+            "caller_role": "admin",
         },
     )
     assert ambiguous_scope_ing.status_code == 400
@@ -740,6 +768,7 @@ def test_opt_in_nl_ingest_and_query_preserving_structured_defaults(api_client: T
             "source_type": "documentation",
             "allowed_roles": ["all"],
             "parse_nl": True,
+            "caller_role": "devops_lead",
         },
     )
     assert r1.status_code == 200
@@ -767,7 +796,7 @@ def test_opt_in_nl_ingest_and_query_preserving_structured_defaults(api_client: T
             "source_type": "verified_system",
             "verified": True,
             "allowed_roles": ["compliance_auditor"],
-            "caller_role": "compliance_auditor",
+            "caller_role": "admin",
             "parse_nl": True,
             "reference_time": "2026-12-02T10:00:00Z",
         },
@@ -783,6 +812,7 @@ def test_opt_in_nl_ingest_and_query_preserving_structured_defaults(api_client: T
             "source_id": "ci_cd",
             "source_type": "verified_system",
             "parse_nl": True,
+            "caller_role": "admin",
         },
     )
     p_beta = api_client.post(
@@ -792,6 +822,7 @@ def test_opt_in_nl_ingest_and_query_preserving_structured_defaults(api_client: T
             "source_id": "ci_cd",
             "source_type": "verified_system",
             "parse_nl": True,
+            "caller_role": "admin",
         },
     )
     assert p_alpha.json()["primary_node"]["context_scope"] == {"project": "alpha"}

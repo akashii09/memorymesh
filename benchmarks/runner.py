@@ -69,6 +69,14 @@ ALGORITHM_TRANSPARENCY_NOTES = [
     "ACCESS_DENIED record), whereas Naive RAG stores and filters individual chunks (3 and 2 chunks).",
     "Offline Raw-NL evaluation runs deterministically with memorymesh_llm_mode='local' over the 86 "
     "empirically supported scenarios; the 14 complex prose/naming scenarios are reported as NOT_SUPPORTED.",
+    "Synthetic Benchmark Limitation: All 100 scenarios are deterministic synthetic test cases created to verify "
+    "rule accuracy, temporal intervals, conflict resolution, and RBAC isolation; benchmark scores do not establish "
+    "general real-world production accuracy on unseen noisy text.",
+    "Raw-NL Boundary: On the Raw-NL track (86 supported), claim extraction parses entity/attribute/value/context_scope "
+    "from prose via _extract_locally(), while valid_from timestamps, depends_on_ids, is_modification flags, allowed_roles, "
+    "and query as_of/context_filter remain supplied by scenario metadata (NL temporal/context parsing is evaluated separately in benchmarks/temporal_context_eval.py).",
+    "Duplicate Metric Scope: retrieval_duplicate_rate includes unauthorized RBAC duplicate scenarios (where filtering yields 0 hits) "
+    "in its denominator, whereas public_retrieval_duplicate_rate isolates public duplicate scenarios.",
 ]
 
 
@@ -838,6 +846,7 @@ def render_markdown_report(report: FullBenchmarkReport) -> str:
 
         rows = [
             ("Retrieval Accuracy@k (Clean)", _fmt_val(mm.retrieval.overall_accuracy_at_k), _fmt_val(nr.retrieval.overall_accuracy_at_k), _fmt_val(mr.retrieval.overall_accuracy_at_k)),
+            ("Answerable Accuracy@k", _fmt_val(mm.retrieval.answerable_accuracy_at_k), _fmt_val(nr.retrieval.answerable_accuracy_at_k), _fmt_val(mr.retrieval.answerable_accuracy_at_k)),
             ("Raw Recall@k (Presence)", _fmt_val(mm.retrieval.raw_recall_at_k), _fmt_val(nr.retrieval.raw_recall_at_k), _fmt_val(mr.retrieval.raw_recall_at_k)),
             ("Abstention Accuracy", _fmt_val(mm.retrieval.abstention_accuracy), _fmt_val(nr.retrieval.abstention_accuracy), _fmt_val(mr.retrieval.abstention_accuracy)),
             ("Warning Compliance Rate", _fmt_val(mm.retrieval.warning_compliance_rate), _fmt_val(nr.retrieval.warning_compliance_rate), _fmt_val(mr.retrieval.warning_compliance_rate)),
@@ -852,6 +861,7 @@ def render_markdown_report(report: FullBenchmarkReport) -> str:
             ("Cascade Unwarned Rate", _fmt_val(mm.stale.cascade_unwarned_rate), _fmt_val(nr.stale.cascade_unwarned_rate), _fmt_val(mr.stale.cascade_unwarned_rate)),
             ("Storage Duplicate Reduction", _fmt_val(mm.duplicate.storage_total_reduction_rate), _fmt_val(nr.duplicate.storage_total_reduction_rate), _fmt_val(mr.duplicate.storage_total_reduction_rate)),
             ("Retrieval Duplicate Rate", _fmt_val(mm.duplicate.retrieval_duplicate_rate), _fmt_val(nr.duplicate.retrieval_duplicate_rate), _fmt_val(mr.duplicate.retrieval_duplicate_rate)),
+            ("Public Retrieval Duplicate Rate", _fmt_val(mm.duplicate.public_retrieval_duplicate_rate), _fmt_val(nr.duplicate.public_retrieval_duplicate_rate), _fmt_val(mr.duplicate.public_retrieval_duplicate_rate)),
             ("RBAC Answer Leakage", _fmt_val(mm.rbac.answer_leakage_rate), _fmt_val(nr.rbac.answer_leakage_rate), _fmt_val(mr.rbac.answer_leakage_rate)),
             ("RBAC Selected Leakage", _fmt_val(mm.rbac.selected_leakage_rate), _fmt_val(nr.rbac.selected_leakage_rate), _fmt_val(mr.rbac.selected_leakage_rate)),
             ("RBAC Excluded Leakage", _fmt_val(mm.rbac.excluded_leakage_rate), _fmt_val(nr.rbac.excluded_leakage_rate), _fmt_val(mr.rbac.excluded_leakage_rate)),
@@ -880,6 +890,38 @@ def render_markdown_report(report: FullBenchmarkReport) -> str:
                 f"{_fmt_val(nr.retrieval.per_category_accuracy_at_k.get(cat, 0.0))} | "
                 f"{_fmt_val(mr.retrieval.per_category_accuracy_at_k.get(cat, 0.0))} |"
             )
+
+        nr_ret = nr.retrieval
+        mr_ret = mr.retrieval
+        nr_fails = nr_ret.total_scenarios - nr_ret.correct_scenarios
+        mr_fails = mr_ret.total_scenarios - mr_ret.correct_scenarios
+        mr_non_abst_total = max(0, mr_ret.total_scenarios - mr_ret.abstention_correct)
+        mr_non_abst_pct = (
+            f"{(mr_ret.answerable_correct / mr_non_abst_total) * 100:.1f}%"
+            if mr_non_abst_total > 0
+            else "N/A"
+        )
+        lines.extend(
+            [
+                "",
+                f"### Baseline Breakdown & Evaluation Limitations (`{track_name}`)",
+                "",
+                f"- **Standard Naive RAG (`{nr_ret.correct_scenarios}/{nr_ret.total_scenarios}` clean hits, `{nr_fails}` failures):** "
+                f"Passed `{nr_ret.answerable_correct}/{nr_ret.answerable_scenarios}` answerable queries and "
+                f"`{nr_ret.abstention_correct}/{nr_ret.abstention_scenarios}` abstention queries; fails due to returning outdated/superseded chunks "
+                f"(historical stale scenario rate `{_fmt_val(nr.stale.historical_stale_scenario_rate)}`), cross-context leaks, unquarantined conflicts, "
+                f"and unauthorized answers (`{_fmt_val(nr.rbac.answer_leakage_rate)}` answer leakage).",
+                f"- **Metadata-RBAC Naive RAG (`{mr_ret.correct_scenarios}/{mr_ret.total_scenarios}` clean hits, `{mr_fails}` failures):** "
+                f"`{mr_ret.abstention_correct}` of its `{mr_ret.correct_scenarios}` passing scenarios come from empty RBAC abstentions "
+                f"(`{mr_ret.abstention_correct}/{mr_ret.abstention_scenarios}` abstention accuracy), while on the remaining "
+                f"`{mr_non_abst_total}` non-abstention scenarios it passes `{mr_ret.answerable_correct}/{mr_non_abst_total}` (`{mr_non_abst_pct}`; "
+                f"`{mr_ret.answerable_correct}/{mr_ret.answerable_scenarios}` on strictly answerable queries). "
+                f"On public duplicates without RBAC hiding, its duplicate rate is `{_fmt_val(mr.duplicate.public_retrieval_duplicate_rate)}` "
+                f"(vs `{_fmt_val(mr.duplicate.retrieval_duplicate_rate)}` overall when empty unauthorized RBAC queries stay in the denominator).",
+                "- **Limitations Scope:** Benchmark scenarios are synthetic and deterministic under `memorymesh_llm_mode='local'`; "
+                "high structured scores reflect rule/engine consistency on benchmarked scenario patterns rather than general real-world production accuracy.",
+            ]
+        )
 
         if mm.conflict.per_outcome:
             lines.extend(

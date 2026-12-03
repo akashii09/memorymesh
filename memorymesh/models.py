@@ -190,3 +190,14 @@ class IngestionResult(BaseModel):
     edges_created: list[MemoryEdge] = Field(default_factory=list)
     cascade_alerts: list[str] = Field(default_factory=list)
     explanation: str
+
+
+class ResolutionSummary(BaseModel):
+    """Structured summary returned after resolving a CONTESTED conflict."""
+
+    status: str = "resolved"
+    winner_node: MemoryNode
+    loser_nodes: list[MemoryNode] = Field(default_factory=list)
+    edges_created: list[MemoryEdge] = Field(default_factory=list)
+    cascade_alerts: list[str] = Field(default_factory=list)
+    explanation: str

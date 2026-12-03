@@ -1,6 +1,6 @@
 # MemoryMesh Task D Benchmark Report
 
-- **Generated (UTC):** `2026-12-02T11:20:17.622292+00:00`
+- **Generated (UTC):** `2026-12-02T18:00:07.330479+00:00`
 - **Dataset Version:** `1.0.0` (100 scenarios, 25 RBAC)
 
 ## Algorithm & Evaluation Transparency
@@ -9,12 +9,16 @@
 - Retrieval relevance accuracy@k is evaluated independently from warning compliance; baselines are never penalized for unsupported warning, graph, audit, or update-resolution capabilities.
 - In DUP-13 and DUP-14, MemoryMesh merges restricted duplicates into 1 MemoryNode (emitting 1 redacted ACCESS_DENIED record), whereas Naive RAG stores and filters individual chunks (3 and 2 chunks).
 - Offline Raw-NL evaluation runs deterministically with memorymesh_llm_mode='local' over the 86 empirically supported scenarios; the 14 complex prose/naming scenarios are reported as NOT_SUPPORTED.
+- Synthetic Benchmark Limitation: All 100 scenarios are deterministic synthetic test cases created to verify rule accuracy, temporal intervals, conflict resolution, and RBAC isolation; benchmark scores do not establish general real-world production accuracy on unseen noisy text.
+- Raw-NL Boundary: On the Raw-NL track (86 supported), claim extraction parses entity/attribute/value/context_scope from prose via _extract_locally(), while valid_from timestamps, depends_on_ids, is_modification flags, allowed_roles, and query as_of/context_filter remain supplied by scenario metadata (NL temporal/context parsing is evaluated separately in benchmarks/temporal_context_eval.py).
+- Duplicate Metric Scope: retrieval_duplicate_rate includes unauthorized RBAC duplicate scenarios (where filtering yields 0 hits) in its denominator, whereas public_retrieval_duplicate_rate isolates public duplicate scenarios.
 
 ## Track: `structured` (100 evaluated, 0 NOT_SUPPORTED)
 
 | Metric | MemoryMesh | Standard Naive RAG | Metadata-RBAC Naive RAG |
 |---|---:|---:|---:|
 | Retrieval Accuracy@k (Clean) | 100.0% | 13.0% | 36.0% |
+| Answerable Accuracy@k | 100.0% | 18.6% | 18.6% |
 | Raw Recall@k (Presence) | 100.0% | 70.0% | 93.0% |
 | Abstention Accuracy | 100.0% | 0.0% | 76.7% |
 | Warning Compliance Rate | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
@@ -29,6 +33,7 @@
 | Cascade Unwarned Rate | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | Storage Duplicate Reduction | 58.5% | 0.0% | 0.0% |
 | Retrieval Duplicate Rate | 0.0% | 100.0% | 84.6% |
+| Public Retrieval Duplicate Rate | 0.0% | 100.0% | 100.0% |
 | RBAC Answer Leakage | 0.0% | 100.0% | 0.0% |
 | RBAC Selected Leakage | 0.0% | 100.0% | 0.0% |
 | RBAC Excluded Leakage | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
@@ -37,7 +42,7 @@
 | RBAC Audit Leakage | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | RBAC Positive Control Retrieval | 100.0% | 32.0% | 32.0% |
 | Predictive Calibration (Brier / ECE) | NOT_SUPPORTED | NOT_SUPPORTED | NOT_SUPPORTED |
-| Latency Mean / P50 / P95 (ms) | 0.084 / 0.084 / 0.116 | 0.024 / 0.021 / 0.033 | 0.020 / 0.021 / 0.034 |
+| Latency Mean / P50 / P95 (ms) | 0.088 / 0.087 / 0.118 | 0.024 / 0.022 / 0.033 | 0.018 / 0.019 / 0.030 |
 
 ### Per-Category Accuracy@k (`structured`)
 
@@ -49,6 +54,12 @@
 | duplicate | 100.0% | 73.3% | 93.3% |
 | outdated_stale | 100.0% | 0.0% | 25.0% |
 | uncertain_unverified | 100.0% | 0.0% | 26.7% |
+
+### Baseline Breakdown & Evaluation Limitations (`structured`)
+
+- **Standard Naive RAG (`13/100` clean hits, `87` failures):** Passed `13/70` answerable queries and `0/30` abstention queries; fails due to returning outdated/superseded chunks (historical stale scenario rate `90.5%`), cross-context leaks, unquarantined conflicts, and unauthorized answers (`100.0%` answer leakage).
+- **Metadata-RBAC Naive RAG (`36/100` clean hits, `64` failures):** `23` of its `36` passing scenarios come from empty RBAC abstentions (`23/30` abstention accuracy), while on the remaining `77` non-abstention scenarios it passes `13/77` (`16.9%`; `13/70` on strictly answerable queries). On public duplicates without RBAC hiding, its duplicate rate is `100.0%` (vs `84.6%` overall when empty unauthorized RBAC queries stay in the denominator).
+- **Limitations Scope:** Benchmark scenarios are synthetic and deterministic under `memorymesh_llm_mode='local'`; high structured scores reflect rule/engine consistency on benchmarked scenario patterns rather than general real-world production accuracy.
 
 ### Conflict & Resolution Outcome Metrics (`structured` — MemoryMesh)
 
@@ -101,6 +112,7 @@ _Note (`predictive_calibration_supported=false`, Brier=NOT_SUPPORTED, ECE=NOT_SU
 | Metric | MemoryMesh | Standard Naive RAG | Metadata-RBAC Naive RAG |
 |---|---:|---:|---:|
 | Retrieval Accuracy@k (Clean) | 100.0% | 15.1% | 40.7% |
+| Answerable Accuracy@k | 100.0% | 22.8% | 22.8% |
 | Raw Recall@k (Presence) | 100.0% | 66.3% | 91.9% |
 | Abstention Accuracy | 100.0% | 0.0% | 75.9% |
 | Warning Compliance Rate | 100.0% | NOT_SUPPORTED | NOT_SUPPORTED |
@@ -115,6 +127,7 @@ _Note (`predictive_calibration_supported=false`, Brier=NOT_SUPPORTED, ECE=NOT_SU
 | Cascade Unwarned Rate | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | Storage Duplicate Reduction | 58.5% | 0.0% | 0.0% |
 | Retrieval Duplicate Rate | 0.0% | 100.0% | 84.6% |
+| Public Retrieval Duplicate Rate | 0.0% | 100.0% | 100.0% |
 | RBAC Answer Leakage | 0.0% | 100.0% | 0.0% |
 | RBAC Selected Leakage | 0.0% | 100.0% | 0.0% |
 | RBAC Excluded Leakage | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
@@ -123,7 +136,7 @@ _Note (`predictive_calibration_supported=false`, Brier=NOT_SUPPORTED, ECE=NOT_SU
 | RBAC Audit Leakage | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | RBAC Positive Control Retrieval | 100.0% | 33.3% | 33.3% |
 | Predictive Calibration (Brier / ECE) | NOT_SUPPORTED | NOT_SUPPORTED | NOT_SUPPORTED |
-| Latency Mean / P50 / P95 (ms) | 0.082 / 0.084 / 0.111 | 0.022 / 0.020 / 0.032 | 0.017 / 0.019 / 0.030 |
+| Latency Mean / P50 / P95 (ms) | 0.085 / 0.085 / 0.122 | 0.022 / 0.021 / 0.034 | 0.018 / 0.021 / 0.031 |
 
 ### Per-Category Accuracy@k (`raw_nl`)
 
@@ -135,6 +148,12 @@ _Note (`predictive_calibration_supported=false`, Brier=NOT_SUPPORTED, ECE=NOT_SU
 | duplicate | 100.0% | 73.3% | 93.3% |
 | outdated_stale | 100.0% | 0.0% | 23.5% |
 | uncertain_unverified | 100.0% | 0.0% | 30.8% |
+
+### Baseline Breakdown & Evaluation Limitations (`raw_nl`)
+
+- **Standard Naive RAG (`13/86` clean hits, `73` failures):** Passed `13/57` answerable queries and `0/29` abstention queries; fails due to returning outdated/superseded chunks (historical stale scenario rate `88.9%`), cross-context leaks, unquarantined conflicts, and unauthorized answers (`100.0%` answer leakage).
+- **Metadata-RBAC Naive RAG (`35/86` clean hits, `51` failures):** `22` of its `35` passing scenarios come from empty RBAC abstentions (`22/29` abstention accuracy), while on the remaining `64` non-abstention scenarios it passes `13/64` (`20.3%`; `13/57` on strictly answerable queries). On public duplicates without RBAC hiding, its duplicate rate is `100.0%` (vs `84.6%` overall when empty unauthorized RBAC queries stay in the denominator).
+- **Limitations Scope:** Benchmark scenarios are synthetic and deterministic under `memorymesh_llm_mode='local'`; high structured scores reflect rule/engine consistency on benchmarked scenario patterns rather than general real-world production accuracy.
 
 ### Conflict & Resolution Outcome Metrics (`raw_nl` — MemoryMesh)
 

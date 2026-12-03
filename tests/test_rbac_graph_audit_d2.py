@@ -421,7 +421,11 @@ def test_mixed_role_resolve_contested_hides_from_partial_roles_and_allows_admin(
         provenance=SourceProvenance(source_id="desk_2", source_type=SourceAuthority.CHAT_CLAIM),
     ).primary_node
 
-    engine.resolve_contested(n_a.id, reviewer_id="auditor_1")
+    # Non-admin auditor without access to role_a/role_b cannot resolve this mixed-role conflict
+    with pytest.raises(PermissionError):
+        engine.resolve_contested(n_a.id, reviewer_id="auditor_1")
+
+    engine.resolve_contested(n_a.id, reviewer_id="admin_1")
 
     for non_admin in ("all", "unverified_bot", "role_a", "role_b", "compliance_auditor"):
         assert [

@@ -189,7 +189,8 @@ The Task C dataset (`benchmarks/scenarios_100.json`, verified deterministic from
 * **Cross-Cutting RBAC:** `25` scenarios testing retrieval, graph, audit, and positive controls (including `authorized_expected_warnings`).
 * **Dual Execution Tracks:**
   * **Structured Track (`100` scenarios):** Explicit `(entity, attribute, value, context_scope)` ingested directly.
-  * **Offline Raw-NL Track (`86` supported / `14` `NOT_SUPPORTED`):** Only `content` is ingested using `memorymesh_llm_mode="local"`. The 14 complex multi-clause prose, unpossessive attribute, multi-key context (`region`/`channel`/`tier`), and `"Prod"` entity-name scenarios are explicitly flagged `NOT_SUPPORTED` offline.
+  * **Offline Raw-NL Track (`86` supported / `14` `NOT_SUPPORTED`):** Only `content` prose is passed for claim extraction (`_extract_locally()` under `memorymesh_llm_mode="local"`), while event timestamps (`valid_from`), `depends_on_ids`, `is_modification`, `allowed_roles`, and query `as_of` / `context_filter` remain supplied by scenario metadata (end-to-end NL temporal/context query parsing is evaluated separately in `benchmarks/temporal_context_eval.py`). The `14` complex multi-clause prose, unpossessive attribute, multi-key context (`region`/`channel`/`tier`), and `"Prod"` entity-name scenarios are explicitly flagged `NOT_SUPPORTED` offline.
+* **Synthetic Benchmark Limitation:** All `100` scenarios are deterministic synthetic test cases authored to test rule behavior, temporal intervals, conflicts, and RBAC guards; `100.0%` benchmark scores validate behavior on this suite and do not establish general real-world production accuracy on unseen noisy text.
 * **Isolation & Fairness Rules (`benchmarks/runner.py` & `benchmarks/metrics.py`):**
   * Each MemoryMesh scenario runs in an isolated temporary SQLite database (`tempfile.TemporaryDirectory()`).
   * **Separation of Metrics:** Retrieval `Accuracy@k` is evaluated strictly on relevance/truth/distractor-freedom and **separated** from `Warning Compliance Rate`. Baselines are never penalized for unsupported warning, conflict-resolution, update-status, graph, or audit capabilities (all reported explicitly as `NOT_SUPPORTED`).
@@ -218,10 +219,11 @@ Measured directly from [benchmark_report.json](file:///Users/akashiverma/.gemini
 | **Cascade Unwarned Rate** *(lower better)* | **0.0%** | `NOT_SUPPORTED` | `NOT_SUPPORTED` |
 | **Storage Duplicate Reduction** | **58.5%** | 0.0% | 0.0% |
 | **Retrieval Duplicate Rate** *(lower better)* | **0.0%** | 100.0% | 84.6% |
+| **Public Retrieval Duplicate Rate** *(lower better)* | **0.0%** | 100.0% | 100.0% |
 | **RBAC Answer / Selected Leakage** | **0.0% / 0.0%** | 100.0% / 100.0% | 0.0% / 0.0% |
 | **RBAC Excluded / Warnings / Graph / Audit Leakage** | **0.0% / 0.0% / 0.0% / 0.0%** | `NOT_SUPPORTED` | `NOT_SUPPORTED` |
 | **RBAC Positive Control Retrieval** | **100.0%** | 32.0% | 32.0% |
-| **Query Latency Mean / P50 / P95 (ms)** | 0.089 / 0.087 / 0.129 | 0.022 / 0.020 / 0.031 | 0.018 / 0.019 / 0.031 |
+| **Query Latency Mean / P50 / P95 (ms)** | 0.088 / 0.087 / 0.118 | 0.024 / 0.022 / 0.033 | 0.018 / 0.019 / 0.030 |
 
 ### Offline Raw-NL Track (`86` Evaluated, `14` `NOT_SUPPORTED`)
 
@@ -232,10 +234,12 @@ Measured directly from [benchmark_report.json](file:///Users/akashiverma/.gemini
 | **Warning Compliance Rate** | **100.0%** | `NOT_SUPPORTED` | `NOT_SUPPORTED` |
 | **Conflict Precision / Recall (Event)** | **100.0% / 100.0%** | `NOT_SUPPORTED` | `NOT_SUPPORTED` |
 | **Historical Stale Scenario Rate** *(lower better)* | **0.0%** | 88.9% | 72.2% |
+| **Public Retrieval Duplicate Rate** *(lower better)* | **0.0%** | 100.0% | 100.0% |
 | **RBAC Answer / Selected Leakage** | **0.0% / 0.0%** | 100.0% / 100.0% | 0.0% / 0.0% |
-| **Query Latency Mean / P50 / P95 (ms)** | 0.083 / 0.084 / 0.122 | 0.022 / 0.020 / 0.032 | 0.018 / 0.019 / 0.032 |
+| **Query Latency Mean / P50 / P95 (ms)** | 0.085 / 0.085 / 0.122 | 0.022 / 0.021 / 0.034 | 0.018 / 0.021 / 0.031 |
 
-* **Why Naive RAG Raw Recall@k is high (`70%` / `93%`) while Clean Accuracy@k is low (`13%` / `36%`):** The TF-IDF baselines successfully match keywords, but because they never close superseded facts, filter `as_of`, isolate `context_scope`, or quarantine `CONTESTED`/`REJECTED` claims, they return outdated, rejected, or wrong-environment chunks alongside the answer.
+* **Why Naive RAG Raw Recall@k is high (`70%` / `93%`) while Clean Accuracy@k is low (`13%` / `36%`):** The TF-IDF baselines match keywords (`87` failures for Standard Naive RAG; `64` failures for Metadata-RBAC Naive RAG), but never close superseded facts, filter `as_of`, isolate `context_scope`, or quarantine `CONTESTED`/`REJECTED` claims.
+* **Why Metadata-RBAC Naive RAG scores `36%`:** `23` of its `36` passing structured scenarios come strictly from empty RBAC abstentions (`23/30` abstention accuracy when unauthorized chunks are filtered out). Across the remaining `77` non-abstention scenarios it passes `13/77` (`16.9%`; `13/70` = `18.6%` on answerable queries). Likewise, its `84.6%` overall duplicate rate occurs only because unauthorized empty RBAC duplicate queries (`DUP-13`/`14`/`15`) remain in the denominator; on public duplicate scenarios (`Public Retrieval Duplicate Rate`), it retrieves `100.0%` duplicates.
 * **Latency Trade-off:** MemoryMesh executes in ~`0.09 ms` median per query (~`4–5x` slower than flat in-memory TF-IDF at ~`0.02 ms`, due to SQLite/RBAC/temporal/graph checks), remaining sub-millisecond at 100-scenario scale.
 
 ---
@@ -263,7 +267,7 @@ cp .env.example .env
 
 ## 15. Exact Run Commands
 
-* **Run the full test suite (`118` tests):**
+* **Run the full test suite (`190` tests):**
   ```bash
   pytest
   ```
@@ -286,13 +290,17 @@ cp .env.example .env
 
 ## 16. API Endpoint Documentation
 
-All endpoints enforce RBAC using `caller_role` (default `"all"`) and persist to a dedicated demo database (`memorymesh_demo.db`, configurable via `MEMORYMESH_DEMO_DB`), separate from benchmark temporary DBs.
+All endpoints enforce RBAC using `caller_role` (default `"all"`) and persist to a dedicated demo database (`memorymesh_demo.db`, configurable via `MEMORYMESH_DEMO_DB`), separate from benchmark temporary DBs. (`GET /` serves the dashboard HTML UI; the 10 REST API endpoints are listed below.)
 
 1. **`GET /health`** — Returns API status, active `llm_provider`, `db_name`, and `benchmark_report_available`.
    ```bash
    curl -s http://127.0.0.1:8000/health
    ```
-2. **`POST /ingest`** — Ingests a claim, resolves conflicts/duplicates/cascades, and filters returned affected nodes/edges/alerts by `caller_role`.
+2. **`GET /stats?caller_role=<role>`** — Returns RBAC-filtered dynamic Memory Health metrics (`total_memories`, status counts, `average_confidence`, `duplicates_eliminated`, and `contested_groups`).
+   ```bash
+   curl -s "http://127.0.0.1:8000/stats?caller_role=all"
+   ```
+3. **`POST /ingest`** — Ingests a claim, resolves conflicts/duplicates/cascades, and filters returned affected nodes/edges/alerts by `caller_role`.
    ```bash
    curl -s -X POST http://127.0.0.1:8000/ingest \
      -H "Content-Type: application/json" \
@@ -303,7 +311,7 @@ All endpoints enforce RBAC using `caller_role` (default `"all"`) and persist to 
        "allowed_roles": ["all"]
      }'
    ```
-3. **`POST /query`** — Runs 5-gate explainable retrieval with optional `as_of` time-travel and `context_filter`.
+4. **`POST /query`** — Runs 5-gate explainable retrieval with optional `as_of` time-travel and `context_filter`.
    ```bash
    curl -s -X POST http://127.0.0.1:8000/query \
      -H "Content-Type: application/json" \
@@ -313,24 +321,34 @@ All endpoints enforce RBAC using `caller_role` (default `"all"`) and persist to 
        "k": 5
      }'
    ```
-4. **`GET /graph?caller_role=<role>`** — Returns RBAC-filtered nodes, edges, and accessible `stats`.
+5. **`GET /graph?caller_role=<role>`** — Returns RBAC-filtered nodes, edges, and accessible `stats` (supports optional `status`, `edge_type`, and `search` filters).
    ```bash
    curl -s "http://127.0.0.1:8000/graph?caller_role=support_agent"
    ```
-5. **`GET /audit?caller_role=<role>&limit=50`** — Returns newest-first RBAC-filtered `audit_log` entries.
+6. **`GET /audit?caller_role=<role>&limit=50`** — Returns newest-first RBAC-filtered `audit_log` entries.
    ```bash
    curl -s "http://127.0.0.1:8000/audit?caller_role=compliance_auditor&limit=20"
    ```
-6. **`POST /resolve`** — Resolves a `CONTESTED` node via `resolve_contested()` (built-in reviewers: `auditor_1` → `compliance_auditor`, `reviewer_1` → `reviewer`, `admin_1` → `admin`; returns `403` for unauthorized reviewers/roles).
+7. **`GET /conflicts?caller_role=<role>`** — Returns RBAC-filtered active `CONTESTED` claims grouped by `(entity, attribute, context_scope)`.
+   ```bash
+   curl -s "http://127.0.0.1:8000/conflicts?caller_role=compliance_auditor"
+   ```
+8. **`POST /resolve`** — Resolves a `CONTESTED` node via `resolve_contested_detailed()` (built-in reviewers: `auditor_1` → `compliance_auditor`, `reviewer_1` → `reviewer`, `admin_1` → `admin`; returns `403` for unauthorized reviewers/roles).
    ```bash
    curl -s -X POST http://127.0.0.1:8000/resolve \
      -H "Content-Type: application/json" \
      -d '{"winner_node_id": "mem_xxxxxxxx", "reviewer_id": "auditor_1"}'
    ```
-7. **`GET /benchmarks/report`** — Read-only endpoint returning `benchmarks/reports/benchmark_report.json` (`404` if missing).
+9. **`POST /nodes/{node_id}/verify`** — Verifies a downstream `NEEDS_REVIEW` node back to `ACTIVE` using an authorized `reviewer_id`.
    ```bash
-   curl -s http://127.0.0.1:8000/benchmarks/report | head -n 30
+   curl -s -X POST http://127.0.0.1:8000/nodes/mem_xxxxxxxx/verify \
+     -H "Content-Type: application/json" \
+     -d '{"reviewer_id": "auditor_1"}'
    ```
+10. **`GET /benchmarks/report`** — Read-only endpoint returning `benchmarks/reports/benchmark_report.json` (`404` if missing).
+    ```bash
+    curl -s http://127.0.0.1:8000/benchmarks/report | head -n 30
+    ```
 
 ---
 
@@ -338,18 +356,18 @@ All endpoints enforce RBAC using `caller_role` (default `"all"`) and persist to 
 
 Start the server (`MEMORYMESH_LLM_MODE=local uvicorn api.app:app --host 127.0.0.1 --port 8000`) and open `http://127.0.0.1:8000/`:
 
-1. **Seed Demo Data (or use Panel 1 manually):** Click **Run Guided Demo** in the header (or ingest sequentially via `POST /ingest`). This creates:
+1. **Seed Demo Data (`Overview` or `Memory Explorer`):** Click **Run Guided Demo** in the header (or **Run Live Demo** on **Overview**, or ingest sequentially via **Ingest Memory Claim** in **Memory Explorer**). This creates:
    * Public `Gateway Service` (`Python 3.10`) superseded by `Python 3.12` (`verified_system`), cascading `NEEDS_REVIEW` onto dependent `Auth Sidecar`.
    * Restricted `Account 9901` (`allowed_roles=["compliance_auditor"]`) contested between two equal-authority analysts.
-2. **Verify Dependency Cascade Warning:** Query `"What base image does Auth Sidecar use?"` (or `"What is Auth Sidecar's base runtime?"`) — MemoryMesh displays the `NEEDS_REVIEW` warning banner and `SUPERSEDES` / `DEPENDS_ON` edges in Panel 4.
-3. **Verify RBAC Across All Surfaces:** Keep **Active Caller Role** set to `support_agent` and click **Refresh Views**:
-   * Restricted `Account 9901` nodes and secrets are absent from **Graph**, **Audit**, and **Query** (`ACCESS_DENIED` shows `[REDACTED]`).
+2. **Verify Dependency Cascade Warning (`Smart Retrieval` & `Memory Explorer`):** Open **Smart Retrieval** and query `"What base image does Auth Sidecar use?"` (or `"What is Auth Sidecar's base runtime?"`) — MemoryMesh displays the `NEEDS_REVIEW` warning banner and score breakdown, while **Memory Explorer** shows `SUPERSEDES` and `DEPENDS_ON` edges in the interactive graph.
+3. **Verify RBAC Across All Surfaces (`Memory Explorer`, `Smart Retrieval`, `Access Control`):** Keep **Active Caller Role** set to `support_agent` and click **Refresh Views**:
+   * Restricted `Account 9901` nodes and secrets are absent from **Memory Explorer** (graph), **Access Control** (audit ledger), and **Smart Retrieval** (`ACCESS_DENIED` shows `[REDACTED]`).
    * Switch **Active Caller Role** to `compliance_auditor` and click **Refresh Views** — the restricted `CONTESTED` nodes and audit records appear immediately.
-4. **Verify Human-in-the-Loop Conflict Resolution:** Click one of the `CONTESTED` `mem_...` IDs in the Graph table to autofill Panel 3:
+4. **Verify Human-in-the-Loop Conflict Resolution (`Conflict Resolution`):** Open **Conflict Resolution** and select one of the competing `CONTESTED` claims in the conflict queue:
    * First select `unauth_user` and click **Resolve Conflict** → returns HTTP `403` and logs `UNAUTHORIZED_RESOLVE`.
-   * Select `auditor_1` (`compliance_auditor`) and click **Resolve Conflict** → promotes the chosen node to `ACTIVE` and marks the rival `HISTORICAL`.
-5. **Verify Temporal Queries:** Enter an `as_of` ISO timestamp in Panel 2 (e.g., before an update's `valid_from`) to inspect historical point-in-time retrieval or `NOT_YET_VALID` exclusions.
-6. **Inspect Benchmark Comparison:** Scroll to Panel 6 to toggle between `Structured (100)` and `Raw-NL (86 + 14 NOT_SUPPORTED)` charts and tables loaded live from `GET /benchmarks/report`.
+   * Select `auditor_1` (`compliance_auditor`) and click **Resolve Conflict** (or **Promote as Winner**) → marks the chosen node `ACTIVE` and archives rivals as `HISTORICAL`.
+5. **Verify Temporal Queries (`Smart Retrieval`):** Enter an `as_of` ISO timestamp in **Smart Retrieval** (e.g., before an update's `valid_from`) to inspect historical point-in-time retrieval or `NOT_YET_VALID` exclusions.
+6. **Inspect Benchmark Comparison (`Benchmark Lab`):** Open **Benchmark Lab** to compare **Structured (`100`)** and **Raw-NL (`86 + 14 NOT_SUPPORTED`)** charts, tables, methodology notes, and `NOT_SUPPORTED` reasons loaded live from `GET /benchmarks/report`.
 
 ---
 
@@ -365,7 +383,7 @@ Start the server (`MEMORYMESH_LLM_MODE=local uvicorn api.app:app --host 127.0.0.
 * Hybrid dense semantic vector retrieval combined with the existing 5-gate conflict/temporal/RBAC pipeline.
 * Richer offline NLP claim/scope extraction (removing the `"Prod"` entity-name false positive and supporting multi-key scopes without cloud LLM calls).
 * Hierarchical RBAC policy graphs and multi-tenant isolation.
-* Live interactive force-directed graph visualization and multi-reviewer quorum workflows in the UI.
+* Multi-reviewer quorum workflows in the UI.
 
 ---
 
@@ -381,7 +399,7 @@ memorymesh/
 ├── requirements.txt                   # Python dependencies (FastAPI, Uvicorn, HTTPX, Pydantic, NetworkX)
 ├── api/
 │   ├── __init__.py                    # Exports app & create_app
-│   ├── app.py                         # FastAPI backend (7 endpoints + dashboard route)
+│   ├── app.py                         # FastAPI backend (10 REST endpoints + dashboard route)
 │   └── static/
 │       └── index.html                 # Single-page interactive dashboard
 ├── benchmarks/

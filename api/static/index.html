@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MemoryMesh — Conflict-Aware AI Memory Dashboard</title>
+  <title>MemoryMesh Dashboard — AI Memory Intelligence Platform</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -162,7 +162,7 @@
     .bar-group { margin: 10px 0; }
     .bar-label { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
     .bar-track { background: var(--panel-alt); border-radius: 4px; height: 14px; overflow: hidden; border: 1px solid var(--border); }
-    .bar-fill { height: 100%; transition: width 0.2s ease; }
+    .bar-fill { height: 100%; }
     .bar-mm { background: var(--green); }
     .bar-nr { background: var(--red); }
     .bar-mr { background: var(--amber); }
@@ -171,12 +171,535 @@
     .status-err { color: #f87171; border-color: var(--red) !important; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .conflict-card {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(245,158,11,0.45);
+      background: var(--panel-alt);
+    }
+    .conflict-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.84rem;
+    }
+    .conflict-claims {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .claim-side {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      background: rgba(30,41,59,0.55);
+      font-size: 0.8rem;
+    }
+    .claim-side.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .claim-meta {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1.4;
+    }
+    .demo-step {
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(51,65,85,0.5);
+      font-size: 0.8rem;
+    }
+    .demo-step:last-child { border-bottom: none; }
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+    }
+    .kpi-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .kpi-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      margin-top: 2px;
+      color: var(--text);
+    }
+    .kpi-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .kpi-active .kpi-value { color: #4ade80; }
+    .kpi-historical .kpi-value { color: #cbd5e1; }
+    .kpi-contested .kpi-value { color: #fbbf24; }
+    .kpi-review .kpi-value { color: #d8b4fe; }
+    .kpi-accent .kpi-value { color: var(--accent); }
+    .dist-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      margin-top: 10px;
+    }
+    .dist-seg { height: 100%; }
+    .graph-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .graph-toolbar input {
+      width: 230px;
+      max-width: 100%;
+    }
+    .graph-toolbar button {
+      margin-top: 0;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.76rem;
+    }
+    .filter-pill {
+      margin: 0;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .filter-pill.on {
+      color: var(--text);
+      border-color: var(--accent);
+      background: rgba(56,189,248,0.14);
+    }
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .graph-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 365px;
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 980px) {
+      .graph-workspace { grid-template-columns: 1fr; }
+    }
+    .graph-canvas-wrap {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      position: relative;
+      min-height: 500px;
+      height: 540px;
+      overflow: hidden;
+    }
+    .graph-canvas-wrap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      user-select: none;
+    }
+    .graph-canvas-wrap svg:active { cursor: grabbing; }
+    .graph-inspector {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      max-height: 540px;
+      overflow-y: auto;
+    }
+    .inspector-kv {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 7px 10px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+    .inspector-k { color: var(--muted); font-weight: 600; }
+    .inspector-v { color: var(--text); word-break: break-word; }
+    .graph-empty-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+      font-size: 0.86rem;
+      pointer-events: none;
+    }
+
+    /* Unified Multi-View Shell */
+    .hidden { display: none !important; }
+    .brand-title { display: flex; align-items: center; gap: 10px; }
+    .brand-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(56,189,248,0.16);
+      color: var(--accent);
+      border: 1px solid rgba(56,189,248,0.35);
+    }
+    .app-shell {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 18px 20px 32px;
+      display: grid;
+      grid-template-columns: 236px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .sidebar {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      position: sticky;
+      top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sidebar-section-label {
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 6px 10px 2px;
+      font-weight: 700;
+    }
+    .nav-item {
+      margin-top: 0;
+      width: 100%;
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .nav-item:hover {
+      background: rgba(56,189,248,0.08);
+      border-color: rgba(56,189,248,0.22);
+      opacity: 1;
+    }
+    .nav-item.active {
+      background: rgba(56,189,248,0.16);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+    .nav-badge {
+      font-size: 0.72rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(148,163,184,0.18);
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .nav-badge.warn {
+      background: rgba(245,158,11,0.22);
+      color: #fde68a;
+    }
+    .workspace-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .view-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .view-stack-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 16px;
+    }
+    .hero-banner {
+      background: linear-gradient(135deg, rgba(14,165,233,0.14), rgba(168,85,247,0.10));
+      border: 1px solid rgba(56,189,248,0.35);
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .hero-banner h2 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+      color: #f8fafc;
+      border: none;
+      padding: 0;
+      display: block;
+    }
+    .hero-tagline {
+      margin: 0;
+      font-size: 0.94rem;
+      color: #cbd5e1;
+      max-width: 760px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .quick-nav-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+    }
+    .kpi-help {
+      font-size: 0.72rem;
+      color: #cbd5e1;
+      margin-top: 5px;
+      line-height: 1.35;
+      opacity: 0.85;
+    }
+    .role-scope-note {
+      margin-top: 10px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(56,189,248,0.28);
+      background: rgba(15,23,42,0.7);
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      margin: 6px 0 10px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .legend-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+    .track-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+      margin: 10px 0 12px;
+    }
+    .track-summary-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 13px;
+      font-size: 0.82rem;
+    }
+    .track-summary-card.active-track {
+      border-color: var(--accent);
+    }
+    .quick-nav-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: left;
+      color: var(--text);
+      margin-top: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .quick-nav-card:hover {
+      border-color: var(--accent);
+      background: #243247;
+      opacity: 1;
+    }
+    .quick-nav-title { font-size: 0.92rem; font-weight: 700; color: var(--accent); }
+    .quick-nav-desc { font-size: 0.8rem; color: var(--muted); font-weight: 400; line-height: 1.35; }
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 10px;
+      align-items: center;
+    }
+    .preset-btn {
+      margin-top: 0;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      background: rgba(56,189,248,0.12);
+      color: #bae6fd;
+      border: 1px solid rgba(56,189,248,0.3);
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .preset-btn:hover { background: rgba(56,189,248,0.22); }
+    .role-guidance {
+      margin-top: 8px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+    .role-guidance.elevated { border-color: rgba(34,197,94,0.4); }
+    .role-guidance.restricted { border-color: rgba(245,158,11,0.4); }
+    .decision-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: inherit;
+      white-space: normal;
+    }
+    .decision-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+    }
+    .decision-kv {
+      background: rgba(30,41,59,0.7);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .decision-k { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+    .decision-v { font-size: 0.82rem; font-weight: 600; color: var(--text); word-break: break-word; }
+    .answer-hero {
+      font-family: inherit;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      border-left: 3px solid var(--accent);
+      background: rgba(15,23,42,0.85);
+    }
+    .score-breakdown {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 190px;
+    }
+    .score-bar-row {
+      display: grid;
+      grid-template-columns: 72px 1fr 38px;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .score-bar-track {
+      height: 6px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .score-bar-fill { height: 100%; border-radius: 999px; }
+    .audit-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .audit-controls select, .audit-controls input {
+      width: auto;
+      min-width: 155px;
+      margin: 0;
+    }
+    .audit-controls button { margin-top: 0; padding: 7px 11px; font-size: 0.8rem; }
+    .probe-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .transparency-box {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      font-size: 0.81rem;
+      color: #cbd5e1;
+    }
+    .transparency-box ul { margin: 6px 0 0 18px; padding: 0; }
+    .transparency-box li { margin-bottom: 3px; }
+    .bench-subgrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .tab-active {
+      background: var(--accent) !important;
+      color: #082f49 !important;
+    }
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; flex-direction: row; flex-wrap: wrap; }
+      .sidebar-section-label { width: 100%; }
+      .nav-item { width: auto; flex: 1 1 150px; }
+      .view-stack-grid, .bench-subgrid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <h1>MemoryMesh Dashboard</h1>
+      <div class="brand-title">
+        <h1>MemoryMesh</h1>
+        <span class="brand-pill">AI Memory Intelligence Platform</span>
+      </div>
       <div id="healthStatus" class="small">Checking API health...</div>
     </div>
     <div class="role-bar">
@@ -195,177 +718,406 @@
     </div>
   </header>
 
-  <main class="container">
-    <!-- 1. Ingest Claim -->
-    <section class="card">
-      <h2>1. Ingest Memory Claim <code>POST /ingest</code></h2>
-      <label for="ingContent">Claim Statement</label>
-      <textarea id="ingContent" rows="2">Payment Gateway uses Python 3.10.</textarea>
-      <div class="row">
-        <div>
-          <label for="ingSourceId">Source ID</label>
-          <input id="ingSourceId" value="ops_wiki" />
-        </div>
-        <div>
-          <label for="ingSourceType">Source Authority</label>
-          <select id="ingSourceType">
-            <option value="verified_system">verified_system (1.00)</option>
-            <option value="authenticated_user">authenticated_user (0.85)</option>
-            <option value="documentation" selected>documentation (0.75)</option>
-            <option value="chat_claim">chat_claim (0.50)</option>
-            <option value="unverified_external">unverified_external (0.25)</option>
-          </select>
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label for="ingRoles">Allowed Roles (comma-separated)</label>
-          <input id="ingRoles" value="all" />
-        </div>
-        <div>
-          <label for="ingScope">Context Scope (JSON optional)</label>
-          <input id="ingScope" placeholder='{"env":"prod"}' />
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label for="ingDeps">Depends On Node IDs (comma-separated)</label>
-          <input id="ingDeps" placeholder="mem_xxxxxxxx" />
-        </div>
-        <div>
-          <label for="ingFlags">Options</label>
-          <select id="ingFlags">
-            <option value="normal">Standard Claim</option>
-            <option value="verified">Verified=true</option>
-            <option value="modify">is_modification=true</option>
-          </select>
-        </div>
-      </div>
-      <label class="inline-toggle" for="ingParseNl">
-        <input id="ingParseNl" type="checkbox" />
-        <span>Natural Language Parsing (<code>parse_nl</code> — off = Structured Mode)</span>
-      </label>
-      <div class="row">
-        <div>
-          <label for="ingRefTime">Reference Timestamp (optional ISO UTC for relative dates)</label>
-          <input id="ingRefTime" placeholder="Leave blank or click Use Current UTC" />
-        </div>
-        <div style="display:flex; align-items:flex-end;">
-          <button id="ingUseNowBtn" type="button" class="secondary" style="width:100%; margin-top:0;">Use Current UTC</button>
-        </div>
-      </div>
-      <button id="ingestBtn" type="button">Ingest Claim</button>
-      <div id="ingestStatus" class="small" style="margin-top:6px;"></div>
-      <div id="ingestOutput" class="box" style="display:none;"></div>
-    </section>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary Platform Navigation">
+      <div class="sidebar-section-label">Workspace</div>
+      <button id="nav-overview" type="button" class="nav-item active" onclick="switchView('overview')">
+        <span>Overview</span>
+        <span class="nav-badge" id="navHealthBadge">Live</span>
+      </button>
+      <button id="nav-explorer" type="button" class="nav-item" onclick="switchView('explorer')">
+        <span>Memory Explorer</span>
+        <span class="nav-badge" id="navGraphBadge">Graph</span>
+      </button>
+      <button id="nav-retrieval" type="button" class="nav-item" onclick="switchView('retrieval')">
+        <span>Smart Retrieval</span>
+        <span class="nav-badge">Explain</span>
+      </button>
+      <button id="nav-conflicts" type="button" class="nav-item" onclick="switchView('conflicts')">
+        <span>Conflict Resolution</span>
+        <span class="nav-badge warn" id="navConflictBadge">0</span>
+      </button>
+      <div class="sidebar-section-label">Governance &amp; Eval</div>
+      <button id="nav-access" type="button" class="nav-item" onclick="switchView('access')">
+        <span>Access Control</span>
+        <span class="nav-badge">RBAC</span>
+      </button>
+      <button id="nav-benchmarks" type="button" class="nav-item" onclick="switchView('benchmarks')">
+        <span>Benchmark Lab</span>
+        <span class="nav-badge">Eval</span>
+      </button>
+    </aside>
 
-    <!-- 2. Query Memories -->
-    <section class="card">
-      <h2>2. Explainable Query <code>POST /query</code></h2>
-      <label for="qText">Question</label>
-      <input id="qText" value="What Python version does Payment Gateway use?" />
-      <div class="row">
-        <div>
-          <label for="qScope">Context Filter (JSON optional)</label>
-          <input id="qScope" placeholder='{"env":"prod"}' />
+    <main class="workspace-main">
+      <!-- VIEW 1: OVERVIEW -->
+      <section id="view-overview" class="view-panel">
+        <div class="hero-banner">
+          <div>
+            <h2>Conflict-Aware, Role-Enforced AI Memory Platform</h2>
+            <p class="hero-tagline">MemoryMesh resolves conflicting claims by source authority, tracks time-travel history, quarantines equal disputes for human review, and enforces strict RBAC across retrieval, graphs, and audit logs.</p>
+          </div>
+          <div class="hero-actions">
+            <button id="overviewDemoBtn" type="button" class="warn" style="margin:0;" onclick="runGuidedDemo()">Run Live Demo</button>
+            <button type="button" class="secondary" style="margin:0;" onclick="switchView('explorer')">Explore Graph</button>
+          </div>
         </div>
-        <div>
-          <label for="qAsOf">Time-Travel as_of (ISO UTC optional)</label>
-          <input id="qAsOf" placeholder="2026-10-15T00:00:00Z" />
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label for="qK">Top-K</label>
-          <input id="qK" type="number" min="1" max="20" value="5" />
-        </div>
-        <div style="display:flex; align-items:flex-end;">
-          <button id="queryBtn" type="button" style="width:100%;">Run Retrieval</button>
-        </div>
-      </div>
-      <label class="inline-toggle" for="qAutoParseNl">
-        <input id="qAutoParseNl" type="checkbox" />
-        <span>Natural Language Parsing (<code>auto_parse_nl</code> — off = Structured Mode)</span>
-      </label>
-      <div class="row">
-        <div>
-          <label for="qRefTime">Reference Timestamp (optional ISO UTC for relative queries)</label>
-          <input id="qRefTime" placeholder="Leave blank or click Use Current UTC" />
-        </div>
-        <div style="display:flex; align-items:flex-end;">
-          <button id="qUseNowBtn" type="button" class="secondary" style="width:100%; margin-top:0;">Use Current UTC</button>
-        </div>
-      </div>
-      <div id="queryStatus" class="small" style="margin-top:6px;"></div>
-      <div id="queryClarification"></div>
-      <div id="queryWarnings"></div>
-      <div id="queryAnswer" class="box" style="display:none;"></div>
-      <div id="querySelected" class="scroll"></div>
-      <div id="queryExcluded" class="scroll"></div>
-    </section>
 
-    <!-- 3. Resolve Contested Conflicts -->
-    <section class="card">
-      <h2>3. Conflict Resolution <code>POST /resolve</code></h2>
-      <div class="small">Promote one <code>CONTESTED</code> memory to <code>ACTIVE</code> and archive competing claims. Click any CONTESTED ID in the Graph panel to autofill.</div>
-      <div class="row">
-        <div>
-          <label for="resWinnerId">Winner Node ID</label>
-          <input id="resWinnerId" placeholder="mem_xxxxxxxx" />
+        <section class="card">
+          <h2>
+            Memory Health Dashboard <code>GET /stats</code>
+            <span id="healthMeta" class="small">Loading metrics...</span>
+          </h2>
+          <div id="memoryHealthGrid" class="health-grid"></div>
+          <div id="memoryHealthBar"></div>
+          <div id="healthRoleNote" class="role-scope-note"></div>
+          <div id="memoryHealthEmpty" class="small" style="margin-top:8px;"></div>
+        </section>
+
+        <section class="card">
+          <h2>Quick Navigation</h2>
+          <div class="quick-nav-grid">
+            <button type="button" class="quick-nav-card" onclick="switchView('explorer')">
+              <span class="quick-nav-title">Memory Explorer</span>
+              <span class="quick-nav-desc">Inspect stored graph relationships and ingest structured or natural-language claims with provenance rules.</span>
+            </button>
+            <button type="button" class="quick-nav-card" onclick="switchView('retrieval')">
+              <span class="quick-nav-title">Smart Retrieval</span>
+              <span class="quick-nav-desc">Query active, time-travel, or scoped facts with 4-factor score breakdowns and exclusion traces.</span>
+            </button>
+            <button type="button" class="quick-nav-card" onclick="switchView('conflicts')">
+              <span class="quick-nav-title">Conflict Resolution</span>
+              <span class="quick-nav-desc">Compare competing CONTESTED claims side-by-side and promote an authoritative winner under RBAC.</span>
+            </button>
+            <button type="button" class="quick-nav-card" onclick="switchView('access')">
+              <span class="quick-nav-title">Access Control</span>
+              <span class="quick-nav-desc">Inspect the 6-role permission matrix, run non-destructive RBAC probes, and filter the audit ledger.</span>
+            </button>
+            <button type="button" class="quick-nav-card" onclick="switchView('benchmarks')">
+              <span class="quick-nav-title">Benchmark Lab</span>
+              <span class="quick-nav-desc">Compare MemoryMesh against Naive RAG across Structured (100) and Raw-NL (86) evaluation tracks.</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>
+            Recent Memory Activity <code>GET /audit</code>
+            <button type="button" class="secondary" style="margin:0; padding:4px 10px; font-size:0.78rem;" onclick="switchView('access')">Open Full Audit Ledger</button>
+          </h2>
+          <div id="overviewRecentActivity" class="scroll"><div class="small">Loading recent activity...</div></div>
+        </section>
+      </section>
+
+      <!-- VIEW 2: MEMORY EXPLORER -->
+      <section id="view-explorer" class="view-panel hidden">
+        <!-- Interactive Role-Aware Memory Graph -->
+        <section class="card">
+          <h2>
+            Interactive Role-Aware Memory Graph <code>GET /graph</code>
+            <span id="graphStats" class="small"></span>
+          </h2>
+          <div class="graph-toolbar">
+            <input id="graphSearch" placeholder="Search entity, attribute, value, content, ID..." />
+            <button id="graphZoomInBtn" type="button" class="secondary">Zoom +</button>
+            <button id="graphZoomOutBtn" type="button" class="secondary">Zoom −</button>
+            <button id="graphFitBtn" type="button" class="secondary">Fit to Screen</button>
+            <button id="graphResetBtn" type="button" class="secondary">Reset View &amp; Filters</button>
+            <span id="graphFilterSummary" class="small"></span>
+          </div>
+          <div class="filter-row" id="graphStatusFilters"></div>
+          <div class="filter-row" id="graphEdgeFilters"></div>
+          <div class="graph-workspace">
+            <div class="graph-canvas-wrap">
+              <svg id="graphSvg" viewBox="0 0 960 480" role="img" aria-label="Interactive Memory Graph"></svg>
+              <div id="graphEmptyMsg" class="graph-empty-overlay" style="display:none;"></div>
+            </div>
+            <aside id="graphInspector" class="graph-inspector">
+              <div class="small">Select any node on the graph to inspect its claim, provenance, confidence, timestamp, and relationships.</div>
+            </aside>
+          </div>
+          <details style="margin-top:10px;">
+            <summary class="small" style="cursor:pointer;">Raw Graph Tables (Nodes &amp; Edges)</summary>
+            <div id="graphNodes" class="scroll" style="margin-top:8px;"></div>
+            <div id="graphEdges" class="scroll" style="margin-top:8px;"></div>
+          </details>
+        </section>
+
+        <!-- Ingest Memory Claim -->
+        <section class="card">
+          <h2>Ingest Memory Claim <code>POST /ingest</code></h2>
+          <div class="preset-bar">
+            <span class="small">Presets:</span>
+            <button type="button" class="preset-btn" onclick="applyIngestPreset('runtime_upgrade')">Runtime Upgrade</button>
+            <button type="button" class="preset-btn" onclick="applyIngestPreset('chat_rumor')">Low-Trust Chat Rumor</button>
+            <button type="button" class="preset-btn" onclick="applyIngestPreset('restricted_incident')">Restricted Security Claim</button>
+            <button type="button" class="preset-btn" onclick="applyIngestPreset('nl_relative')">Natural Language Claim</button>
+          </div>
+          <div id="ingestRoleHint" class="role-guidance"></div>
+          <label for="ingContent">Claim Statement</label>
+          <textarea id="ingContent" rows="2">Payment Gateway uses Python 3.10.</textarea>
+          <div class="row">
+            <div>
+              <label for="ingSourceId">Source ID</label>
+              <input id="ingSourceId" value="ops_wiki" />
+            </div>
+            <div>
+              <label for="ingSourceType">Source Authority</label>
+              <select id="ingSourceType">
+                <option value="verified_system">verified_system (1.00)</option>
+                <option value="authenticated_user">authenticated_user (0.85)</option>
+                <option value="documentation" selected>documentation (0.75)</option>
+                <option value="chat_claim">chat_claim (0.50)</option>
+                <option value="unverified_external">unverified_external (0.25)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label for="ingRoles">Allowed Roles (comma-separated)</label>
+              <input id="ingRoles" value="all" />
+            </div>
+            <div>
+              <label for="ingScope">Context Scope (JSON optional)</label>
+              <input id="ingScope" placeholder='{"env":"prod"}' />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label for="ingDeps">Depends On Node IDs (comma-separated)</label>
+              <input id="ingDeps" placeholder="mem_xxxxxxxx" />
+            </div>
+            <div>
+              <label for="ingFlags">Options</label>
+              <select id="ingFlags">
+                <option value="normal">Standard Claim</option>
+                <option value="verified">Verified=true</option>
+                <option value="modify">is_modification=true</option>
+              </select>
+            </div>
+          </div>
+          <label class="inline-toggle" for="ingParseNl">
+            <input id="ingParseNl" type="checkbox" />
+            <span>Natural Language Parsing (<code>parse_nl</code> — off = Structured Mode)</span>
+          </label>
+          <div class="row">
+            <div>
+              <label for="ingRefTime">Reference Timestamp (optional ISO UTC for relative dates)</label>
+              <input id="ingRefTime" placeholder="Leave blank or click Use Current UTC" />
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+              <button id="ingUseNowBtn" type="button" class="secondary" style="width:100%; margin-top:0;">Use Current UTC</button>
+            </div>
+          </div>
+          <button id="ingestBtn" type="button">Ingest Claim</button>
+          <div id="ingestStatus" class="small" style="margin-top:6px;"></div>
+          <div id="ingestOutput" class="box" style="display:none;"></div>
+        </section>
+      </section>
+
+      <!-- VIEW 3: SMART RETRIEVAL -->
+      <section id="view-retrieval" class="view-panel hidden">
+        <section class="card">
+          <h2>Explainable Smart Retrieval <code>POST /query</code></h2>
+          <div class="preset-bar">
+            <span class="small">Sample Queries:</span>
+            <button type="button" class="preset-btn" onclick="applyQueryPreset('runtime')">Auth Sidecar Runtime</button>
+            <button type="button" class="preset-btn" onclick="applyQueryPreset('gateway')">Gateway Python Version</button>
+            <button type="button" class="preset-btn" onclick="applyQueryPreset('freeze')">Account 9901 Freeze (RBAC)</button>
+            <button type="button" class="preset-btn" onclick="applyQueryPreset('timetravel')">Time-Travel Snapshot</button>
+          </div>
+          <label for="qText">Question</label>
+          <input id="qText" value="What Python version does Payment Gateway use?" />
+          <div class="row">
+            <div>
+              <label for="qScope">Context Filter (JSON optional)</label>
+              <input id="qScope" placeholder='{"env":"prod"}' />
+            </div>
+            <div>
+              <label for="qAsOf">Time-Travel as_of (ISO UTC optional)</label>
+              <input id="qAsOf" placeholder="2026-10-15T00:00:00Z" />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label for="qK">Top-K</label>
+              <input id="qK" type="number" min="1" max="20" value="5" />
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+              <button id="queryBtn" type="button" style="width:100%;">Run Retrieval</button>
+            </div>
+          </div>
+          <label class="inline-toggle" for="qAutoParseNl">
+            <input id="qAutoParseNl" type="checkbox" />
+            <span>Natural Language Parsing (<code>auto_parse_nl</code> — off = Structured Mode)</span>
+          </label>
+          <div class="row">
+            <div>
+              <label for="qRefTime">Reference Timestamp (optional ISO UTC for relative queries)</label>
+              <input id="qRefTime" placeholder="Leave blank or click Use Current UTC" />
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+              <button id="qUseNowBtn" type="button" class="secondary" style="width:100%; margin-top:0;">Use Current UTC</button>
+            </div>
+          </div>
+          <div id="queryStatus" class="small" style="margin-top:6px;"></div>
+          <div id="queryClarification"></div>
+          <div id="queryWarnings"></div>
+          <div id="queryAnswer" class="box answer-hero" style="display:none;"></div>
+          <div id="querySelected" class="scroll"></div>
+          <div id="queryExcluded" class="scroll"></div>
+        </section>
+      </section>
+
+      <!-- VIEW 4: CONFLICT RESOLUTION -->
+      <section id="view-conflicts" class="view-panel hidden">
+        <section class="card">
+          <h2>
+            Conflict Resolution <code>GET /conflicts</code> &amp; <code>POST /resolve</code>
+            <span id="conflictCount" class="small">0 active</span>
+          </h2>
+          <div class="small">Compare competing <code>CONTESTED</code> claims side-by-side and promote the authoritative winner with one click (no manual ID copying required).</div>
+          <div id="conflictQueue" class="scroll" style="margin-top:8px;"></div>
+          <div class="row">
+            <div>
+              <label for="resWinnerId">Selected Winner Node ID (auto-selected from conflict)</label>
+              <input id="resWinnerId" placeholder="Auto-filled when selecting a conflict claim" />
+            </div>
+            <div>
+              <label for="resReviewerId">Reviewer ID</label>
+              <select id="resReviewerId">
+                <option value="auditor_1">auditor_1 (compliance_auditor)</option>
+                <option value="reviewer_1">reviewer_1 (reviewer)</option>
+                <option value="admin_1">admin_1 (admin)</option>
+                <option value="unauth_user">unauth_user (test 403 block)</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button id="resolveBtn" type="button">Resolve Conflict</button>
+            <button id="conflictDemoBtn" type="button" class="warn">Run Guided Conflict Demo</button>
+          </div>
+          <div id="resolveStatus" class="small" style="margin-top:6px;"></div>
+          <div id="resolveOutput" class="box" style="display:none;"></div>
+          <div id="conflictDemoOutput" class="box" style="display:none;"></div>
+        </section>
+      </section>
+
+      <!-- VIEW 5: ACCESS CONTROL -->
+      <section id="view-access" class="view-panel hidden">
+        <div class="view-stack-grid">
+          <section class="card">
+            <h2>Role-Based Access Control Matrix</h2>
+            <div class="small" style="margin-bottom:10px;">Live policy enforced by <code>MemoryEngine</code> on every read, write, graph, stats, and conflict resolution endpoint. Switch roles using the top bar to observe live filtering.</div>
+            <div id="rbacMatrixWrap" class="scroll"></div>
+          </section>
+
+          <section class="card">
+            <h2>Non-Destructive RBAC Verification Probes</h2>
+            <div class="small">Run safe policy checks under the currently selected role (<code>Active Caller Role</code>) without mutating or leaking restricted data.</div>
+            <div class="probe-actions">
+              <button id="rbacQueryProbeBtn" type="button" onclick="runRbacQueryProbe()">Test Restricted Read Probe</button>
+              <button id="rbacWriteProbeBtn" type="button" class="secondary" onclick="runRbacPrivWriteProbe()">Test Privilege Escalation Guard</button>
+            </div>
+            <div id="rbacProbeStatus" class="small" style="margin-top:8px;"></div>
+            <div id="rbacProbeOutput" class="box" style="display:none;"></div>
+          </section>
         </div>
-        <div>
-          <label for="resReviewerId">Reviewer ID</label>
-          <select id="resReviewerId">
-            <option value="auditor_1">auditor_1 (compliance_auditor)</option>
-            <option value="reviewer_1">reviewer_1 (reviewer)</option>
-            <option value="admin_1">admin_1 (admin)</option>
-            <option value="unauth_user">unauth_user (test 403 block)</option>
-          </select>
-        </div>
-      </div>
-      <button id="resolveBtn" type="button">Resolve Conflict</button>
-      <div id="resolveStatus" class="small" style="margin-top:6px;"></div>
-      <div id="resolveOutput" class="box" style="display:none;"></div>
-    </section>
 
-    <!-- 4. Role-Aware Graph -->
-    <section class="card">
-      <h2>4. Role-Aware Memory Graph <code>GET /graph</code> <span id="graphStats" class="small"></span></h2>
-      <div id="graphNodes" class="scroll"></div>
-      <div id="graphEdges" class="scroll" style="margin-top:8px;"></div>
-    </section>
+        <section class="card">
+          <h2>RBAC-Filtered Audit Log <code>GET /audit</code> <span id="auditCount" class="small"></span></h2>
+          <div class="audit-controls">
+            <select id="auditActionFilter" onchange="renderAuditTable()" aria-label="Filter by audit action">
+              <option value="all">All actions</option>
+              <option value="ADD_NODE">ADD_NODE</option>
+              <option value="UPDATE_NODE">UPDATE_NODE</option>
+              <option value="ADD_EDGE">ADD_EDGE</option>
+              <option value="DEDUP_SAME_SOURCE">DEDUP_SAME_SOURCE</option>
+              <option value="CORROBORATE_MERGE">CORROBORATE_MERGE</option>
+              <option value="CONTEST_DUPLICATE_IGNORED">CONTEST_DUPLICATE_IGNORED</option>
+              <option value="RESOLVE_CONTESTED">RESOLVE_CONTESTED</option>
+              <option value="RESOLVE_CONTESTED_BY_AUTHORITY">RESOLVE_CONTESTED_BY_AUTHORITY</option>
+              <option value="VERIFY_NODE">VERIFY_NODE</option>
+              <option value="UNAUTHORIZED_INGEST">UNAUTHORIZED_INGEST</option>
+              <option value="UNAUTHORIZED_RESOLVE">UNAUTHORIZED_RESOLVE</option>
+              <option value="FORBIDDEN_RESOLVE">FORBIDDEN_RESOLVE</option>
+              <option value="FORBIDDEN_VERIFY">FORBIDDEN_VERIFY</option>
+            </select>
+            <input id="auditDateFilter" type="date" aria-label="Filter by date" title="Filter audit timestamps by UTC date (YYYY-MM-DD)" oninput="renderAuditTable()" onchange="renderAuditTable()" />
+            <input id="auditNodeIdFilter" placeholder="Filter by memory ID (e.g. mem_...)" aria-label="Filter by memory ID" oninput="renderAuditTable()" />
+            <input id="auditSearchInput" placeholder="Filter by detail text..." aria-label="Filter by detail text" oninput="renderAuditTable()" />
+            <button id="auditClearFiltersBtn" type="button" class="secondary" onclick="clearAuditFilters()">Clear Filters</button>
+          </div>
+          <div id="auditTable" class="scroll"></div>
+        </section>
+      </section>
 
-    <!-- 5. Role-Aware Audit Log -->
-    <section class="card full-width">
-      <h2>5. RBAC-Filtered Audit Log <code>GET /audit</code> <span id="auditCount" class="small"></span></h2>
-      <div id="auditTable" class="scroll"></div>
-    </section>
-
-    <!-- 6. Task D Benchmark Results -->
-    <section class="card full-width">
-      <h2>
-        6. Benchmark Comparison (Read-Only from <code>GET /benchmarks/report</code>)
-        <span class="tabs">
-          <button class="secondary" style="margin:0;" onclick="selectTrack('structured')">Structured (100)</button>
-          <button class="secondary" style="margin:0;" onclick="selectTrack('raw_nl')">Raw-NL (86 + 14 NOT_SUPPORTED)</button>
-        </span>
-      </h2>
-      <div id="benchNotes" class="small"></div>
-      <div class="row" style="margin-top:12px;">
-        <div id="benchCharts"></div>
-        <div id="benchTableWrap" class="scroll" style="max-height:420px;"></div>
-      </div>
-    </section>
-  </main>
+      <!-- VIEW 6: BENCHMARK LAB -->
+      <section id="view-benchmarks" class="view-panel hidden">
+        <section class="card">
+          <h2>
+            Benchmark Lab (Read-Only from <code>GET /benchmarks/report</code>)
+            <span class="tabs">
+              <button id="benchTrackBtnStructured" class="secondary tab-active" style="margin:0;" onclick="selectTrack('structured')">Structured (100)</button>
+              <button id="benchTrackBtnRawNl" class="secondary" style="margin:0;" onclick="selectTrack('raw_nl')">Raw-NL (86 + 14 NOT_SUPPORTED)</button>
+            </span>
+          </h2>
+          <div id="benchNotes" class="small"></div>
+          <div id="benchTrackCompare" class="track-summary-grid"></div>
+          <div id="benchTransparency" class="transparency-box" style="display:none;"></div>
+          <div id="benchFailureNotes" class="transparency-box" style="display:none;"></div>
+          <div id="benchChartLegend" class="chart-legend"></div>
+          <div class="row" style="margin-top:8px;">
+            <div id="benchCharts"></div>
+            <div id="benchTableWrap" class="scroll" style="max-height:460px;"></div>
+          </div>
+          <div class="bench-subgrid">
+            <div id="benchCategoryWrap" class="scroll"></div>
+            <div id="benchOutcomeWrap" class="scroll"></div>
+          </div>
+          <div id="benchProvenanceWrap" style="margin-top:14px;"></div>
+          <div id="benchUnsupportedWrap" style="margin-top:14px;"></div>
+        </section>
+      </section>
+    </main>
+  </div>
 
   <script>
+    const VIEW_IDS = ["overview", "explorer", "retrieval", "conflicts", "access", "benchmarks"];
+    let activeView = "overview";
     let cachedReport = null;
+    let cachedConflicts = [];
+    let cachedAuditEntries = [];
+    let graphRawData = { nodes: [], edges: [], stats: { total_nodes: 0, total_edges: 0 } };
+    let graphNodePositions = {};
+    let graphViewBox = { x: 0, y: 0, w: 960, h: 480 };
+    let selectedGraphNodeId = null;
+    const graphStatusOrder = ["active", "historical", "contested", "needs_review", "rejected"];
+    const graphEdgeOrder = ["SUPERSEDES", "CONTRADICTS", "DEPENDS_ON", "CORROBORATES", "MODIFIES", "COEXISTS_WITH"];
+    let graphActiveStatuses = { active: true, historical: true, contested: true, needs_review: true, rejected: true };
+    let graphActiveEdges = { SUPERSEDES: true, CONTRADICTS: true, DEPENDS_ON: true, CORROBORATES: true, MODIFIES: true, COEXISTS_WITH: true };
+    let graphSearchTerm = "";
+    const statusPalette = {
+      active: { fill: "#052e16", stroke: "#22c55e", text: "#86efac", dash: "" },
+      historical: { fill: "#1e293b", stroke: "#94a3b8", text: "#cbd5e1", dash: "4,3" },
+      contested: { fill: "#451a03", stroke: "#f59e0b", text: "#fde68a", dash: "" },
+      needs_review: { fill: "#3b0764", stroke: "#a855f7", text: "#e9d5ff", dash: "" },
+      rejected: { fill: "#450a0a", stroke: "#ef4444", text: "#fca5a5", dash: "3,2" },
+    };
+    const edgePalette = {
+      SUPERSEDES: { color: "#38bdf8", dash: "" },
+      CONTRADICTS: { color: "#ef4444", dash: "6,4" },
+      DEPENDS_ON: { color: "#a855f7", dash: "" },
+      CORROBORATES: { color: "#22c55e", dash: "3,3" },
+      MODIFIES: { color: "#f59e0b", dash: "8,3,2,3" },
+      COEXISTS_WITH: { color: "#14b8a6", dash: "4,4" },
+    };
     let activeTrack = "structured";
     const inFlight = {
       ingest: false,
       query: false,
       resolve: false,
       demo: false,
+      conflictDemo: false,
       refresh: false,
     };
 
@@ -452,6 +1204,346 @@
         `Status: ${data.status} | LLM Provider: ${data.llm_provider} | Demo DB: ${data.db_name} | Benchmark Report: ${data.benchmark_report_available ? "loaded" : "missing"}`;
     }
 
+    function renderMemoryHealth(stats) {
+      const grid = document.getElementById("memoryHealthGrid");
+      const meta = document.getElementById("healthMeta");
+      const bar = document.getElementById("memoryHealthBar");
+      const emptyEl = document.getElementById("memoryHealthEmpty");
+      if (!grid) return;
+
+      const total = Number(stats.total_memories || 0);
+      const active = Number(stats.active_memories || 0);
+      const historical = Number(stats.historical_memories || 0);
+      const contested = Number(stats.contested_memories || 0);
+      const rejected = Number(stats.rejected_memories || 0);
+      const needsReview = Number(stats.needs_review_memories || 0);
+      const contestedGroups = Number(stats.contested_groups || 0);
+      const unverifiedProv = Number(stats.unverified_provenance_memories || 0);
+      const avgConf = total > 0 ? Number(stats.average_confidence || 0).toFixed(2) : "—";
+      const avgActiveConf = active > 0 ? Number(stats.average_active_confidence || 0).toFixed(2) : "—";
+      const dups = Number(stats.duplicates_eliminated || 0);
+      const dupBreak = stats.duplicate_breakdown || {};
+      const sameSrc = Number(dupBreak.same_source_dedups || 0);
+      const contestIgnored = Number(dupBreak.contest_duplicates_ignored || 0);
+      const corrMerges = Number(dupBreak.corroboration_merges || 0);
+      const totalEdges = Number(stats.total_edges || 0);
+
+      if (meta) {
+        meta.textContent = `Role scope: ${stats.caller_role || currentRole()} | Edges: ${totalEdges}`;
+      }
+
+      const cards = [
+        {
+          cls: "kpi-accent",
+          label: "Total Memories",
+          val: String(total),
+          sub: `${totalEdges} accessible graph edge(s)`,
+          help: "Stored claims visible to current caller role.",
+          tip: "Count of MemoryNodes whose allowed_roles permit the active caller role.",
+        },
+        {
+          cls: "kpi-active",
+          label: "Active Memories",
+          val: String(active),
+          sub: total > 0 ? `${((active / total) * 100).toFixed(0)}% of visible store` : "No active facts",
+          help: "Currently valid, authoritative facts eligible for answers.",
+          tip: "Memories with status='active' returned by standard retrieval queries.",
+        },
+        {
+          cls: "kpi-historical",
+          label: "Historical Memories",
+          val: String(historical),
+          sub: "Superseded or archived timelines",
+          help: "Past claims closed with valid_to; preserved for time-travel.",
+          tip: "Archived memories superseded by higher authority or manual resolution.",
+        },
+        {
+          cls: "kpi-contested",
+          label: "Conflicted (Contested)",
+          val: String(contested),
+          sub: `${contestedGroups} accessible group(s) | ${rejected} rejected`,
+          help: "Equal-authority disputes paused for human review.",
+          tip: "Both sides are held as CONTESTED and counted only when all group members are authorized for the current role.",
+        },
+        {
+          cls: "kpi-review",
+          label: "Needing Review",
+          val: String(needsReview),
+          sub: `${unverifiedProv} unverified provenance`,
+          help: "Downstream dependents flagged after upstream changes.",
+          tip: "Memories linked via DEPENDS_ON to a recently superseded or resolved parent.",
+        },
+        {
+          cls: "kpi-accent",
+          label: "Average Confidence",
+          val: avgConf,
+          sub: active > 0 ? `Active mean: ${avgActiveConf}` : "No active memories",
+          help: "Mean source-authority & corroboration trust score (0-0.99).",
+          tip: "Derived from SourceAuthority tier weights plus distinct-source corroboration boosts.",
+        },
+        {
+          cls: "kpi-active",
+          label: "Duplicates Eliminated",
+          val: String(dups),
+          sub: `${sameSrc} same-src | ${corrMerges} merged | ${contestIgnored} contested`,
+          help: "Repeated claims merged cleanly without bloating the graph.",
+          tip: "Counts DEDUP_SAME_SOURCE, CORROBORATE_MERGE, and CONTEST_DUPLICATE_IGNORED audit events.",
+        },
+      ];
+
+      grid.innerHTML = cards.map((c) =>
+        `<div class="kpi-card ${c.cls}" title="${escapeHtml(c.tip)}">` +
+          `<div class="kpi-label">${escapeHtml(c.label)}</div>` +
+          `<div class="kpi-value">${escapeHtml(c.val)}</div>` +
+          `<div class="kpi-sub">${escapeHtml(c.sub)}</div>` +
+          `<div class="kpi-help">${escapeHtml(c.help)}</div>` +
+        `</div>`
+      ).join("");
+
+      const roleNoteEl = document.getElementById("healthRoleNote");
+      if (roleNoteEl) {
+        const activeRole = stats.caller_role || currentRole();
+        roleNoteEl.innerHTML =
+          `<strong>Why counts change by role:</strong> Metrics are computed strictly over records accessible to <code>${escapeHtml(activeRole)}</code>. ` +
+          `Currently showing <b>${contested}</b> conflicted node(s) across <b>${contestedGroups}</b> accessible conflict group(s) — ` +
+          `any dispute containing a restricted node (such as <code>compliance_auditor</code> or <code>security_admin</code>) is hidden from lower-privilege roles to prevent RBAC leaks.`;
+      }
+
+      if (bar) {
+        if (total > 0) {
+          const pct = (n) => ((n / total) * 100).toFixed(2);
+          bar.innerHTML =
+            `<div class="dist-bar" title="Status distribution">` +
+              `<div class="dist-seg" style="width:${pct(active)}%; background:#22c55e;"></div>` +
+              `<div class="dist-seg" style="width:${pct(historical)}%; background:#64748b;"></div>` +
+              `<div class="dist-seg" style="width:${pct(contested)}%; background:#f59e0b;"></div>` +
+              `<div class="dist-seg" style="width:${pct(needsReview)}%; background:#a855f7;"></div>` +
+              `<div class="dist-seg" style="width:${pct(rejected)}%; background:#ef4444;"></div>` +
+            `</div>`;
+        } else {
+          bar.innerHTML = "";
+        }
+      }
+
+      if (emptyEl) {
+        emptyEl.textContent = total === 0
+          ? `No accessible memories recorded for role '${currentRole()}' yet. Ingest a claim or run the Guided Demo to populate real-time health metrics.`
+          : "";
+      }
+    }
+
+    async function loadStats() {
+      const role = encodeURIComponent(currentRole());
+      const res = await fetch(`/stats?caller_role=${role}`, { cache: "no-store" });
+      const data = await parseApiResponse(res);
+      renderMemoryHealth(data || {});
+    }
+
+    const INGEST_ROLE_GUIDANCE = {
+      all: {
+        cls: "restricted",
+        text: "Caller all (public): may write chat_claim or unverified_external claims with Verified=false to allowed_roles=['all']. Restricted overwrites and role widening are blocked (403).",
+      },
+      support_agent: {
+        cls: "restricted",
+        text: "Caller support_agent: may write chat_claim or unverified_external claims with Verified=false. Blocked from documentation/authenticated_user/verified_system authorities and restricted supersession.",
+      },
+      devops_lead: {
+        cls: "elevated",
+        text: "Caller devops_lead: authorized up to authenticated_user and documentation (Verified=false) for public or devops_lead claims. verified_system and Verified=true require admin.",
+      },
+      compliance_auditor: {
+        cls: "elevated",
+        text: "Caller compliance_auditor: authorized up to authenticated_user and documentation (Verified=false), plus conflict resolution (POST /resolve) when both competing claims are accessible.",
+      },
+      security_admin: {
+        cls: "elevated",
+        text: "Caller security_admin: authorized up to authenticated_user and documentation (Verified=false) on public and security_admin memories. verified_system and conflict resolution require admin/auditor.",
+      },
+      admin: {
+        cls: "elevated",
+        text: "Caller admin: full write provenance including verified_system (1.00), Verified=true, any allowed_roles scope, and conflict resolution across all nodes.",
+      },
+    };
+
+    function renderIngestRoleGuidance() {
+      const el = document.getElementById("ingestRoleHint");
+      if (!el) return;
+      const role = currentRole();
+      const info = INGEST_ROLE_GUIDANCE[role] || INGEST_ROLE_GUIDANCE.all;
+      if (el.classList) {
+        el.classList.remove("elevated", "restricted");
+        el.classList.add(info.cls);
+      }
+      el.textContent = info.text;
+    }
+
+    function applyIngestPreset(presetKey) {
+      const role = currentRole();
+      const canDocs = role === "admin" || role === "devops_lead" || role === "compliance_auditor" || role === "security_admin";
+      const contentEl = document.getElementById("ingContent");
+      const sourceIdEl = document.getElementById("ingSourceId");
+      const sourceTypeEl = document.getElementById("ingSourceType");
+      const rolesEl = document.getElementById("ingRoles");
+      const scopeEl = document.getElementById("ingScope");
+      const depsEl = document.getElementById("ingDeps");
+      const flagsEl = document.getElementById("ingFlags");
+      const parseNlEl = document.getElementById("ingParseNl");
+      const refTimeEl = document.getElementById("ingRefTime");
+
+      if (presetKey === "runtime_upgrade") {
+        if (contentEl) contentEl.value = "Payment Gateway migrated to Python 3.12.";
+        if (sourceIdEl) sourceIdEl.value = "ci_webhook";
+        if (sourceTypeEl) sourceTypeEl.value = role === "admin" ? "verified_system" : (canDocs ? "documentation" : "chat_claim");
+        if (rolesEl) rolesEl.value = "all";
+        if (scopeEl) scopeEl.value = '{"env":"prod"}';
+        if (depsEl) depsEl.value = "";
+        if (flagsEl) flagsEl.value = role === "admin" ? "verified" : "normal";
+        if (parseNlEl) parseNlEl.checked = false;
+        if (refTimeEl) refTimeEl.value = "";
+      } else if (presetKey === "chat_rumor") {
+        if (contentEl) contentEl.value = "Payment Gateway uses Python 3.11.";
+        if (sourceIdEl) sourceIdEl.value = "slack_thread_42";
+        if (sourceTypeEl) sourceTypeEl.value = "chat_claim";
+        if (rolesEl) rolesEl.value = "all";
+        if (scopeEl) scopeEl.value = "";
+        if (depsEl) depsEl.value = "";
+        if (flagsEl) flagsEl.value = "normal";
+        if (parseNlEl) parseNlEl.checked = false;
+        if (refTimeEl) refTimeEl.value = "";
+      } else if (presetKey === "restricted_incident") {
+        if (contentEl) contentEl.value = "Account 9901's freeze status is HOLD_FRAUD.";
+        if (sourceIdEl) sourceIdEl.value = "compliance_desk";
+        if (sourceTypeEl) sourceTypeEl.value = canDocs ? "authenticated_user" : "chat_claim";
+        if (rolesEl) rolesEl.value = role === "all" || role === "support_agent" ? "all" : role;
+        if (scopeEl) scopeEl.value = "";
+        if (depsEl) depsEl.value = "";
+        if (flagsEl) flagsEl.value = "normal";
+        if (parseNlEl) parseNlEl.checked = false;
+        if (refTimeEl) refTimeEl.value = "";
+      } else if (presetKey === "nl_relative") {
+        if (contentEl) contentEl.value = "Yesterday the Payment Gateway moved from Python 3.10 to Python 3.13 in production";
+        if (sourceIdEl) sourceIdEl.value = "release_notes";
+        if (sourceTypeEl) sourceTypeEl.value = canDocs ? "documentation" : "chat_claim";
+        if (rolesEl) rolesEl.value = "all";
+        if (scopeEl) scopeEl.value = "";
+        if (depsEl) depsEl.value = "";
+        if (flagsEl) flagsEl.value = "normal";
+        if (parseNlEl) parseNlEl.checked = true;
+        if (refTimeEl) refTimeEl.value = new Date().toISOString();
+      }
+      renderIngestRoleGuidance();
+    }
+
+    function applyQueryPreset(presetKey) {
+      const qText = document.getElementById("qText");
+      const qScope = document.getElementById("qScope");
+      const qAsOf = document.getElementById("qAsOf");
+      const qAutoParseNl = document.getElementById("qAutoParseNl");
+      const qRefTime = document.getElementById("qRefTime");
+      if (presetKey === "runtime") {
+        if (qText) qText.value = "What is Auth Sidecar's base runtime?";
+        if (qScope) qScope.value = "";
+        if (qAsOf) qAsOf.value = "";
+        if (qAutoParseNl) qAutoParseNl.checked = false;
+        if (qRefTime) qRefTime.value = "";
+      } else if (presetKey === "gateway") {
+        if (qText) qText.value = "What Python version does Payment Gateway use?";
+        if (qScope) qScope.value = "";
+        if (qAsOf) qAsOf.value = "";
+        if (qAutoParseNl) qAutoParseNl.checked = false;
+        if (qRefTime) qRefTime.value = "";
+      } else if (presetKey === "freeze") {
+        if (qText) qText.value = "What is Account 9901's freeze status?";
+        if (qScope) qScope.value = "";
+        if (qAsOf) qAsOf.value = "";
+        if (qAutoParseNl) qAutoParseNl.checked = false;
+        if (qRefTime) qRefTime.value = "";
+      } else if (presetKey === "timetravel") {
+        if (qText) qText.value = "What Python version does Payment Gateway use?";
+        if (qScope) qScope.value = "";
+        if (qAsOf) qAsOf.value = new Date().toISOString();
+        if (qAutoParseNl) qAutoParseNl.checked = false;
+        if (qRefTime) qRefTime.value = "";
+      }
+    }
+
+    function switchView(viewId, updateHash = true) {
+      const target = VIEW_IDS.includes(viewId) ? viewId : "overview";
+      activeView = target;
+      for (const id of VIEW_IDS) {
+        const panel = document.getElementById(`view-${id}`);
+        if (panel && panel.classList) {
+          if (id === target) panel.classList.remove("hidden");
+          else panel.classList.add("hidden");
+        }
+        const navBtn = document.getElementById(`nav-${id}`);
+        if (navBtn && navBtn.classList) {
+          if (id === target) navBtn.classList.add("active");
+          else navBtn.classList.remove("active");
+        }
+      }
+      if (updateHash && typeof window !== "undefined" && window.location) {
+        try {
+          if (window.location.hash !== `#${target}`) {
+            window.location.hash = `#${target}`;
+          }
+        } catch (_) {}
+      }
+      if (target === "explorer") {
+        renderInteractiveGraph();
+        if (graphRawData && graphRawData.nodes && graphRawData.nodes.length) {
+          applyGraphViewBox();
+        }
+      }
+    }
+
+    function initViewNavigation() {
+      let initial = "overview";
+      if (typeof window !== "undefined" && window.location && window.location.hash) {
+        const raw = window.location.hash.replace(/^#/, "").trim();
+        if (VIEW_IDS.includes(raw)) initial = raw;
+      }
+      switchView(initial, false);
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        window.addEventListener("hashchange", () => {
+          const next = (window.location.hash || "").replace(/^#/, "").trim();
+          if (VIEW_IDS.includes(next)) {
+            switchView(next, false);
+          }
+        });
+      }
+    }
+
+    function renderIngestDecision(data) {
+      const node = data.primary_node || {};
+      const statusHtml = node.status ? statusBadge(node.status) : `<span class="badge badge-needs_review">REDACTED</span>`;
+      const entityAttr = [node.entity, node.attribute].filter(Boolean).join(".") || "-";
+      const rolesText = Array.isArray(node.allowed_roles) ? node.allowed_roles.join(", ") : "-";
+      const confText = node.confidence !== undefined && node.confidence !== null ? Number(node.confidence).toFixed(2) : "-";
+      const notes = Array.isArray(data.notes) ? data.notes : (data.explanation ? [data.explanation] : []);
+      const affected = Array.isArray(data.affected_node_ids) ? data.affected_node_ids : [];
+      return `
+        <div class="decision-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div><strong>Action:</strong> <code>${escapeHtml(data.action || "-")}</code> &nbsp; ${statusHtml}</div>
+            <div class="small">Node: <code>${escapeHtml(node.id || "-")}</code></div>
+          </div>
+          <div class="decision-grid">
+            <div class="decision-kv"><div class="decision-k">Entity / Attribute</div><div class="decision-v">${escapeHtml(entityAttr)}</div></div>
+            <div class="decision-kv"><div class="decision-k">Value</div><div class="decision-v">${escapeHtml(node.value || "-")}</div></div>
+            <div class="decision-kv"><div class="decision-k">Confidence</div><div class="decision-v">${escapeHtml(confText)}</div></div>
+            <div class="decision-kv"><div class="decision-k">Allowed Roles</div><div class="decision-v">${escapeHtml(rolesText)}</div></div>
+          </div>
+          ${notes.length ? `<div class="small" style="margin-top:8px;"><b>Decision Notes:</b> ${escapeHtml(notes.join(" | "))}</div>` : ""}
+          ${affected.length ? `<div class="small" style="margin-top:4px;"><b>Affected Nodes:</b> ${affected.map(id => `<code>${escapeHtml(id)}</code>`).join(", ")}</div>` : ""}
+          <details style="margin-top:8px;">
+            <summary class="small" style="cursor:pointer;">Raw JSON Response</summary>
+            <pre style="margin:6px 0 0; white-space:pre-wrap; font-size:0.76rem; color:#cbd5e1;">${escapeHtml(JSON.stringify(data, null, 2))}</pre>
+          </details>
+        </div>`;
+    }
+
     async function submitIngest() {
       if (inFlight.ingest) return;
       inFlight.ingest = true;
@@ -498,7 +1590,7 @@
         const data = await parseApiResponse(res);
         box.style.display = "block";
         box.classList.remove("status-err");
-        box.textContent = JSON.stringify(data, null, 2);
+        box.innerHTML = renderIngestDecision(data);
         setStatus(
           "ingestStatus",
           "ok",
@@ -572,29 +1664,60 @@
         warnDiv.innerHTML = (data.warnings || [])
           .map(w => `<div class="warning-box">${escapeHtml(w)}</div>`).join("");
 
-        ansDiv.style.display = "block";
-        ansDiv.classList.remove("status-err");
-        ansDiv.textContent = `Answer (${data.latency_ms ?? 0} ms):\n${data.answer || ""}`;
+        const EXCLUSION_LABELS = {
+          rbac_denied: "RBAC Denied",
+          historical_superseded: "Historical / Superseded",
+          rejected: "Rejected Claim",
+          needs_review: "Needs Review",
+          context_mismatch: "Context Scope Mismatch",
+          time_travel_future: "Created After as_of",
+          duplicate_subsumed: "Duplicate Subsumed",
+          low_relevance: "Low Relevance",
+        };
+        const barRow = (label, val, color) => {
+          const num = Number(val ?? 0);
+          const pct = Math.max(0, Math.min(100, num * 100)).toFixed(0);
+          return `<div class="score-bar-row"><span>${label}</span><div class="score-bar-track"><div class="score-bar-fill" style="width:${pct}%; background:${color};"></div></div><span>${num.toFixed(2)}</span></div>`;
+        };
 
         const sel = data.selected_memories || [];
+        const exc = data.excluded_memories || [];
+        ansDiv.style.display = "block";
+        ansDiv.classList.remove("status-err");
+        ansDiv.innerHTML =
+          `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">` +
+            `<strong>Answer</strong>` +
+            `<span class="small">${escapeHtml(String(data.latency_ms ?? 0))} ms &bull; ${sel.length} selected &bull; ${exc.length} excluded</span>` +
+          `</div>` +
+          `<div>${escapeHtml(data.answer || "")}</div>`;
+
         selDiv.innerHTML = sel.length
-          ? `<table><thead><tr><th>Selected</th><th>Status</th><th>Confidence</th><th>Provenance</th></tr></thead><tbody>` +
+          ? `<table><thead><tr><th>Selected Memory</th><th>Status</th><th>Score Breakdown</th><th>Provenance</th></tr></thead><tbody>` +
             sel.map(m => `<tr>
               <td><code>${escapeHtml(m.node.id)}</code><br>${escapeHtml(m.node.content)}</td>
-              <td>${statusBadge(m.node.status)}</td>
-              <td>${Number(m.node.confidence).toFixed(2)} (score ${Number(m.final_score).toFixed(3)})</td>
-              <td>${escapeHtml(m.node.provenance.source_type)} (${escapeHtml(m.node.provenance.source_id)})</td>
+              <td>${statusBadge(m.node.status)}<div class="small" style="margin-top:4px;">Final: <b>${Number(m.final_score ?? 0).toFixed(3)}</b></div></td>
+              <td>
+                <div class="score-breakdown">
+                  ${barRow("Text 55%", m.text_score, "#38bdf8")}
+                  ${barRow("Scope 20%", m.context_bonus, "#a855f7")}
+                  ${barRow("Trust 15%", m.node.confidence, "#22c55e")}
+                  ${barRow("Fresh 10%", m.recency_score, "#f59e0b")}
+                </div>
+              </td>
+              <td>${escapeHtml(m.node.provenance.source_type)}<div class="small">(${escapeHtml(m.node.provenance.source_id)})</div></td>
             </tr>`).join("") + `</tbody></table>`
           : `<div class="small" style="margin-top:8px;">No selected memories returned for role <b>${escapeHtml(currentRole())}</b>.</div>`;
 
-        const exc = data.excluded_memories || [];
         excDiv.innerHTML = exc.length
-          ? `<table><thead><tr><th>Excluded</th><th>Reason</th><th>Detail</th></tr></thead><tbody>` +
-            exc.map(e => `<tr>
-              <td><code>${escapeHtml(e.node_id)}</code><br>${escapeHtml(e.summary)}</td>
-              <td><code>${escapeHtml(e.reason)}</code></td>
-              <td>${escapeHtml(e.detail)}</td>
-            </tr>`).join("") + `</tbody></table>`
+          ? `<table><thead><tr><th>Excluded Memory</th><th>Exclusion Reason</th><th>Explanation</th></tr></thead><tbody>` +
+            exc.map(e => {
+              const friendly = EXCLUSION_LABELS[e.reason] || e.reason;
+              return `<tr>
+                <td><code>${escapeHtml(e.node_id)}</code><br>${escapeHtml(e.summary)}</td>
+                <td><span class="badge badge-historical">${escapeHtml(friendly)}</span><div class="small"><code>${escapeHtml(e.reason)}</code></div></td>
+                <td>${escapeHtml(e.detail)}</td>
+              </tr>`;
+            }).join("") + `</tbody></table>`
           : "";
 
         if (data.clarification_needed) {
@@ -625,7 +1748,116 @@
       }
     }
 
-    async function submitResolve() {
+    function selectConflictWinner(nodeId) {
+      const input = document.getElementById("resWinnerId");
+      if (input) input.value = nodeId || "";
+      renderConflicts();
+    }
+
+    function renderConflicts() {
+      const queueDiv = document.getElementById("conflictQueue");
+      const countEl = document.getElementById("conflictCount");
+      if (!queueDiv) return;
+      const selectedId = (document.getElementById("resWinnerId")?.value || "").trim();
+      if (countEl) {
+        countEl.textContent = `${cachedConflicts.length} active group(s)`;
+      }
+      if (!cachedConflicts.length) {
+        queueDiv.innerHTML =
+          `<div class="small">No active <code>CONTESTED</code> conflicts accessible to role <b>${escapeHtml(currentRole())}</b>. ` +
+          `Switch roles (e.g. <code>compliance_auditor</code>) for restricted disputes or click <b>Run Guided Conflict Demo</b>.</div>`;
+        return;
+      }
+      queueDiv.innerHTML = cachedConflicts.map((grp) => {
+        const scopeStr = grp.context_scope && Object.keys(grp.context_scope).length
+          ? JSON.stringify(grp.context_scope)
+          : "default";
+        const permNote = grp.resolvable_by_role
+          ? `<span class="badge badge-active">resolvable</span>`
+          : `<span class="badge badge-ns">read-only for ${escapeHtml(currentRole())}</span>`;
+        const claimsHtml = (grp.claims || []).map((c) => {
+          const isSelected = selectedId && selectedId === c.node_id;
+          const rolesStr = (c.allowed_roles || []).length ? c.allowed_roles.join(", ") : "admin-only";
+          return `<div class="claim-side${isSelected ? " selected" : ""}">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <b>${escapeHtml(c.value)}</b>
+              ${statusBadge(c.status)}
+            </div>
+            <div class="small" style="margin-top:4px; color:var(--text);">${escapeHtml(c.content)}</div>
+            <div class="claim-meta">
+              <div>ID: <code>${escapeHtml(c.node_id)}</code></div>
+              <div>Authority: <code>${escapeHtml(c.source_type)}</code> (weight ${Number(c.authority_weight).toFixed(2)}) | Source: <code>${escapeHtml(c.source_id)}</code></div>
+              <div>Confidence: <b>${Number(c.confidence).toFixed(2)}</b> | Timestamp: ${escapeHtml(c.valid_from)}</div>
+              <div>Allowed Roles: <code>${escapeHtml(rolesStr)}</code></div>
+            </div>
+            <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+              <button type="button" class="secondary" style="margin:0; padding:5px 9px; font-size:0.78rem;" onclick="selectConflictWinner('${escapeHtml(c.node_id)}')">Select</button>
+              <button type="button" style="margin:0; padding:5px 9px; font-size:0.78rem;" onclick="resolveConflictClaim('${escapeHtml(c.node_id)}')">Promote as Winner</button>
+            </div>
+          </div>`;
+        }).join("");
+
+        return `<div class="conflict-card">
+          <div class="conflict-head">
+            <span><b>${escapeHtml(grp.entity)}.${escapeHtml(grp.attribute)}</b> <span class="small">(scope: <code>${escapeHtml(scopeStr)}</code>)</span></span>
+            <span>${permNote}</span>
+          </div>
+          <div class="conflict-claims">${claimsHtml}</div>
+        </div>`;
+      }).join("");
+    }
+
+    async function loadConflicts() {
+      const role = encodeURIComponent(currentRole());
+      const res = await fetch(`/conflicts?caller_role=${role}`, { cache: "no-store" });
+      const data = await parseApiResponse(res);
+      cachedConflicts = data && Array.isArray(data.conflicts) ? data.conflicts : [];
+      const input = document.getElementById("resWinnerId");
+      if (input) {
+        const allIds = [];
+        for (const grp of cachedConflicts) {
+          for (const c of (grp.claims || [])) allIds.push(c.node_id);
+        }
+        const cur = input.value.trim();
+        if (allIds.length > 0 && (!cur || !allIds.includes(cur))) {
+          input.value = allIds[0];
+        } else if (allIds.length === 0 && cur) {
+          input.value = "";
+        }
+      }
+      renderConflicts();
+    }
+
+    function renderResolutionSummary(data) {
+      const box = document.getElementById("resolveOutput");
+      if (!box) return;
+      const w = data.winner_node || {};
+      const losers = data.loser_nodes || [];
+      const edges = data.edges_created || [];
+      const alerts = data.cascade_alerts || [];
+      box.style.display = "block";
+      box.classList.remove("status-err");
+      box.innerHTML =
+        `<div><b>Decision Explanation:</b> ${escapeHtml(data.explanation || "Conflict resolved.")}</div>` +
+        `<div style="margin-top:6px;">${statusBadge(w.status || "active")} <b>Winner:</b> <code>${escapeHtml(w.id || "")}</code> — <b>${escapeHtml(w.entity || "")}.${escapeHtml(w.attribute || "")}</b> = <code>${escapeHtml(w.value || "")}</code></div>` +
+        (losers.length
+          ? `<div style="margin-top:4px;">${losers.map((l) => `${statusBadge(l.status || "historical")} <b>Archived Loser:</b> <code>${escapeHtml(l.id)}</code> = <code>${escapeHtml(l.value)}</code> (valid_to: ${escapeHtml(l.valid_to || "-")})`).join("<br>")}</div>`
+          : "") +
+        (edges.length
+          ? `<div class="small" style="margin-top:4px;">Edges Created: ${edges.map((e) => `<code>${escapeHtml(e.source_node_id)} -[${escapeHtml(e.edge_type)}]-> ${escapeHtml(e.target_node_id)}</code>`).join(", ")}</div>`
+          : "") +
+        (alerts.length
+          ? `<div class="warning-box">${alerts.map((a) => escapeHtml(a)).join("<br>")}</div>`
+          : "") +
+        `<details style="margin-top:8px;"><summary class="small" style="cursor:pointer;">View Raw JSON Response</summary><pre style="margin:6px 0 0; white-space:pre-wrap;">${escapeHtml(JSON.stringify(data, null, 2))}</pre></details>`;
+    }
+
+    async function resolveConflictClaim(nodeId) {
+      selectConflictWinner(nodeId);
+      await submitResolve(nodeId);
+    }
+
+    async function submitResolve(explicitWinnerId) {
       if (inFlight.resolve) return;
       inFlight.resolve = true;
       const btn = document.getElementById("resolveBtn");
@@ -636,7 +1868,8 @@
       }
       setStatus("resolveStatus", "", "Resolving conflict...");
       try {
-        const winnerNodeId = document.getElementById("resWinnerId").value.trim();
+        const directId = typeof explicitWinnerId === "string" ? explicitWinnerId.trim() : "";
+        const winnerNodeId = directId || document.getElementById("resWinnerId").value.trim();
         const reviewerId = document.getElementById("resReviewerId").value.trim();
         if (!winnerNodeId) throw new Error("Winner Node ID is required.");
 
@@ -650,14 +1883,14 @@
           }),
         });
         const data = await parseApiResponse(res);
-        box.style.display = "block";
-        box.classList.remove("status-err");
-        box.textContent = JSON.stringify(data, null, 2);
+        renderResolutionSummary(data);
         setStatus(
           "resolveStatus",
           "ok",
           `Resolved: ${data.winner_node?.id || winnerNodeId} promoted to ${data.winner_node?.status || "active"}.`
         );
+        const winnerInput = document.getElementById("resWinnerId");
+        if (winnerInput) winnerInput.value = "";
         await refreshAll();
       } catch (err) {
         const msg = err && err.message ? err.message : String(err);
@@ -674,26 +1907,618 @@
       }
     }
 
-    async function loadGraph() {
-      const role = encodeURIComponent(currentRole());
-      const res = await fetch(`/graph?caller_role=${role}`, { cache: "no-store" });
-      const data = await parseApiResponse(res);
-      document.getElementById("graphStats").textContent =
-        `Nodes: ${data.stats.total_nodes} | Edges: ${data.stats.total_edges}`;
+    async function runConflictLifecycleDemo() {
+      if (inFlight.conflictDemo) return;
+      inFlight.conflictDemo = true;
+      const btn = document.getElementById("conflictDemoBtn");
+      const traceBox = document.getElementById("conflictDemoOutput");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Running Conflict Demo...";
+      }
+      if (traceBox) {
+        traceBox.style.display = "block";
+        traceBox.classList.remove("status-err");
+        traceBox.textContent = "Running 8-step conflict resolution lifecycle...";
+      }
+      setStatus("resolveStatus", "", "Running guided conflict demonstration...");
+      const steps = [];
+      const pushStep = (title, detail) => {
+        steps.push({ title, detail });
+        if (traceBox) {
+          traceBox.innerHTML =
+            `<div style="margin-bottom:6px;"><b>Guided Conflict Resolution Lifecycle (Live API Execution)</b></div>` +
+            steps.map((s, idx) =>
+              `<div class="demo-step"><span class="badge badge-active">Step ${idx + 1}</span> <b>${escapeHtml(s.title)}</b> — ${escapeHtml(s.detail)}</div>`
+            ).join("");
+        }
+      };
 
-      const nodes = data.nodes || [];
+      try {
+        const adminGraphRes = await fetch("/graph?caller_role=admin", { cache: "no-store" });
+        const adminGraph = await parseApiResponse(adminGraphRes);
+        let maxIdx = 0;
+        for (const n of (adminGraph.nodes || [])) {
+          const ent = String(n.entity || "");
+          if (ent.startsWith("demo_conflict_")) {
+            const num = Number(ent.slice("demo_conflict_".length));
+            if (num > maxIdx) maxIdx = num;
+          }
+        }
+        const runNum = maxIdx + 1;
+        const entitySlug = `demo_conflict_${runNum}`;
+        const entityLabel = `Demo Conflict ${runNum}`;
+        const activeRole = currentRole();
+
+        const postJson = async (url, payload) => {
+          const res = await fetch(url, {
+            method: "POST",
+            cache: "no-store",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          return parseApiResponse(res);
+        };
+
+        // 1. Ingest old claim (T1)
+        const oldIng = await postJson("/ingest", {
+          content: `${entityLabel}'s failover region is us-east-1.`,
+          entity: entitySlug,
+          attribute: "failover_region",
+          value: "us-east-1",
+          source_id: "demo_runbook_old",
+          source_type: "authenticated_user",
+          allowed_roles: ["all"],
+          valid_from: "2026-11-01T09:00:00Z",
+          caller_role: "compliance_auditor",
+        });
+        const oldNodeId = oldIng.primary_node?.id;
+        if (!oldNodeId || oldIng.action !== "add_new") {
+          throw new Error(`Unexpected Step 1 ingest result: action=${oldIng.action}`);
+        }
+        pushStep("Ingest Old Claim", `Created ${oldNodeId} (${entitySlug}.failover_region = us-east-1, status=${oldIng.primary_node.status}).`);
+
+        // 2. Ingest newer conflicting claim (T2 > T1)
+        const newIng = await postJson("/ingest", {
+          content: `${entityLabel}'s failover region is eu-west-1.`,
+          entity: entitySlug,
+          attribute: "failover_region",
+          value: "eu-west-1",
+          source_id: "demo_ops_new",
+          source_type: "authenticated_user",
+          allowed_roles: ["all"],
+          valid_from: "2026-11-15T09:00:00Z",
+          caller_role: "compliance_auditor",
+        });
+        const newNodeId = newIng.primary_node?.id;
+        if (!newNodeId || newIng.action !== "contest") {
+          throw new Error(`Expected conflict detection (contest), got action=${newIng.action}`);
+        }
+        pushStep("Ingest Conflicting Claim & Detect Conflict", `Created ${newNodeId} (eu-west-1). Action=${newIng.action}; both claims quarantined as CONTESTED.`);
+
+        // 3. Verify conflict listing API detects both sides
+        const confRes = await fetch(`/conflicts?caller_role=${encodeURIComponent(activeRole)}`, { cache: "no-store" });
+        const confData = await parseApiResponse(confRes);
+        const matchedGroup = (confData.conflicts || []).find((g) => g.entity === entitySlug);
+        if (!matchedGroup || (matchedGroup.claims || []).length < 2) {
+          throw new Error(`Conflict group for ${entitySlug} not detected in GET /conflicts.`);
+        }
+        pushStep("Verify Conflict Grouping", `GET /conflicts returned group for ${entitySlug}.failover_region with ${matchedGroup.claims.length} competing claims (${oldNodeId} vs ${newNodeId}).`);
+
+        // 4. Resolve conflict automatically selecting the newer claim
+        const selectedReviewer = (document.getElementById("resReviewerId")?.value || "").trim();
+        const reviewerId = (selectedReviewer === "auditor_1" || selectedReviewer === "reviewer_1" || selectedReviewer === "admin_1")
+          ? selectedReviewer
+          : "auditor_1";
+        const resolveData = await postJson("/resolve", {
+          winner_node_id: newNodeId,
+          reviewer_id: reviewerId,
+        });
+        renderResolutionSummary(resolveData);
+        pushStep("Resolve Conflict", `POST /resolve promoted ${newNodeId} using reviewer '${reviewerId}' without manual ID copying.`);
+
+        // 5 & 6. Verify old is HISTORICAL and new is ACTIVE via GET /graph
+        const gRes = await fetch(`/graph?caller_role=${encodeURIComponent(activeRole)}`, { cache: "no-store" });
+        const gData = await parseApiResponse(gRes);
+        const oldAfter = (gData.nodes || []).find((n) => n.id === oldNodeId);
+        const newAfter = (gData.nodes || []).find((n) => n.id === newNodeId);
+        const supEdge = (gData.edges || []).find(
+          (e) => e.edge_type === "SUPERSEDES" && e.source_node_id === newNodeId && e.target_node_id === oldNodeId
+        );
+        if (!oldAfter || oldAfter.status !== "historical") {
+          throw new Error(`Expected old node ${oldNodeId} to be historical, got ${oldAfter?.status}`);
+        }
+        pushStep("Verify Old Memory is HISTORICAL", `${oldNodeId} is now historical (valid_to=${oldAfter.valid_to}).`);
+
+        if (!newAfter || newAfter.status !== "active") {
+          throw new Error(`Expected new node ${newNodeId} to be active, got ${newAfter?.status}`);
+        }
+        if (!supEdge) {
+          throw new Error(`Expected SUPERSEDES edge ${newNodeId} -> ${oldNodeId} in graph.`);
+        }
+        pushStep("Verify New Memory is ACTIVE", `${newNodeId} is active and linked via SUPERSEDES -> ${oldNodeId}.`);
+
+        // 7. Run retrieval query to confirm new value is retrieved and old is excluded
+        const qData = await postJson("/query", {
+          question: `What is ${entityLabel}'s failover region?`,
+          caller_role: activeRole,
+          k: 5,
+        });
+        const selIds = (qData.selected_memories || []).map((m) => m.node?.id);
+        const excOld = (qData.excluded_memories || []).find((e) => e.node_id === oldNodeId);
+        if (!selIds.includes(newNodeId) || selIds.includes(oldNodeId)) {
+          throw new Error(`Retrieval verification failed: selected=${JSON.stringify(selIds)}`);
+        }
+        if (!excOld || excOld.reason !== "historical_outdated") {
+          throw new Error(`Expected old node ${oldNodeId} excluded as historical_outdated.`);
+        }
+        pushStep("Verify Subsequent Retrieval", `Query returned ${newNodeId} ('eu-west-1') and excluded ${oldNodeId} as historical_outdated.`);
+
+        // 8. Final explanation summary
+        pushStep("Explain Decision", resolveData.explanation || "Conflict resolved cleanly.");
+        setStatus("resolveStatus", "ok", `Guided conflict demo #${runNum} passed all 8 verification steps.`);
+        await refreshAll();
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setStatus("resolveStatus", "err", `Guided conflict demo failed: ${msg}`);
+        if (traceBox) {
+          traceBox.style.display = "block";
+          traceBox.classList.add("status-err");
+          traceBox.innerHTML += `<div class="warning-box">Error: ${escapeHtml(msg)}</div>`;
+        }
+      } finally {
+        inFlight.conflictDemo = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Run Guided Conflict Demo";
+        }
+      }
+    }
+
+    async function verifyNode(nodeId) {
+      const reviewerId = (document.getElementById("resReviewerId")?.value || "").trim() || "auditor_1";
+      setStatus("refreshStatus", "", `Verifying ${nodeId} as ${reviewerId}...`);
+      try {
+        const res = await fetch(`/nodes/${encodeURIComponent(nodeId)}/verify`, {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reviewer_id: reviewerId }),
+        });
+        const data = await parseApiResponse(res);
+        await refreshAll();
+        setStatus(
+          "refreshStatus",
+          "ok",
+          `Verified ${data.node?.id || nodeId} -> active.`
+        );
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setStatus("refreshStatus", "err", `Verify failed: ${msg}`);
+      }
+    }
+
+    function renderGraphFilterControls() {
+      const statusWrap = document.getElementById("graphStatusFilters");
+      if (statusWrap) {
+        statusWrap.innerHTML =
+          `<span class="small" style="margin-right:4px;">Status:</span>` +
+          graphStatusOrder.map((st) => {
+            const on = Boolean(graphActiveStatuses[st]);
+            const pal = statusPalette[st];
+            return `<button type="button" class="filter-pill${on ? " on" : ""}" onclick="toggleGraphStatus('${st}')">` +
+              `<span class="pill-dot" style="background:${pal.stroke};"></span>${escapeHtml(st)}</button>`;
+          }).join("");
+      }
+      const edgeWrap = document.getElementById("graphEdgeFilters");
+      if (edgeWrap) {
+        edgeWrap.innerHTML =
+          `<span class="small" style="margin-right:4px;">Relationships:</span>` +
+          graphEdgeOrder.map((et) => {
+            const on = Boolean(graphActiveEdges[et]);
+            const pal = edgePalette[et];
+            return `<button type="button" class="filter-pill${on ? " on" : ""}" onclick="toggleGraphEdge('${et}')">` +
+              `<span class="pill-dot" style="background:${pal.color};"></span>${escapeHtml(et)}</button>`;
+          }).join("");
+      }
+    }
+
+    function toggleGraphStatus(st) {
+      graphActiveStatuses[st] = !graphActiveStatuses[st];
+      renderGraphFilterControls();
+      renderInteractiveGraph();
+    }
+
+    function toggleGraphEdge(et) {
+      graphActiveEdges[et] = !graphActiveEdges[et];
+      renderGraphFilterControls();
+      renderInteractiveGraph();
+    }
+
+    function setGraphSearch(term) {
+      graphSearchTerm = String(term || "").trim().toLowerCase();
+      renderInteractiveGraph();
+    }
+
+    function getFilteredGraphData() {
+      const allNodes = graphRawData.nodes || [];
+      const allEdges = graphRawData.edges || [];
+      const visibleNodes = allNodes.filter((n) => {
+        if (!graphActiveStatuses[n.status]) return false;
+        if (!graphSearchTerm) return true;
+        const hay = `${n.id} ${n.entity} ${n.attribute} ${n.value} ${n.content}`.toLowerCase();
+        return hay.includes(graphSearchTerm);
+      });
+      const visibleSet = new Set(visibleNodes.map((n) => n.id));
+      const visibleEdges = allEdges.filter((e) => {
+        if (!graphActiveEdges[e.edge_type]) return false;
+        return visibleSet.has(e.source_node_id) && visibleSet.has(e.target_node_id);
+      });
+      return { nodes: visibleNodes, edges: visibleEdges };
+    }
+
+    function computeGraphLayout(nodes, edges, forceRecompute) {
+      if (!nodes.length) return;
+      const missingAny = nodes.some((n) => !graphNodePositions[n.id]);
+      if (!forceRecompute && !missingAny) return;
+
+      // Deterministic grid-clustered initialization grouped by entity
+      const entityOrder = [];
+      const entityGroups = {};
+      for (const n of nodes) {
+        if (!entityGroups[n.entity]) {
+          entityGroups[n.entity] = [];
+          entityOrder.push(n.entity);
+        }
+        entityGroups[n.entity].push(n);
+      }
+
+      const cols = Math.max(2, Math.ceil(Math.sqrt(entityOrder.length)));
+      const cellW = 340;
+      const cellH = 250;
+      entityOrder.forEach((ent, gIdx) => {
+        const gx = (gIdx % cols) * cellW + 210;
+        const gy = Math.floor(gIdx / cols) * cellH + 170;
+        const members = entityGroups[ent];
+        members.forEach((n, mIdx) => {
+          if (forceRecompute || !graphNodePositions[n.id]) {
+            const angle = (2 * Math.PI * mIdx) / Math.max(1, members.length);
+            const r = members.length > 1 ? 92 : 0;
+            graphNodePositions[n.id] = {
+              x: gx + Math.cos(angle) * r,
+              y: gy + Math.sin(angle) * r,
+            };
+          }
+        });
+      });
+
+      // Deterministic spring-repulsion relaxation
+      const nodeIds = nodes.map((n) => n.id);
+      for (let iter = 0; iter < 75; iter++) {
+        const disp = {};
+        for (const id of nodeIds) disp[id] = { dx: 0, dy: 0 };
+
+        for (let i = 0; i < nodeIds.length; i++) {
+          for (let j = i + 1; j < nodeIds.length; j++) {
+            const a = nodeIds[i];
+            const b = nodeIds[j];
+            let dx = graphNodePositions[a].x - graphNodePositions[b].x;
+            let dy = graphNodePositions[a].y - graphNodePositions[b].y;
+            let distSq = dx * dx + dy * dy;
+            if (distSq < 1) {
+              dx = 1;
+              dy = 1;
+              distSq = 2;
+            }
+            const dist = Math.sqrt(distSq);
+            if (dist < 300) {
+              const rep = (28000 / distSq);
+              const fx = (dx / dist) * rep;
+              const fy = (dy / dist) * rep;
+              disp[a].dx += fx;
+              disp[a].dy += fy;
+              disp[b].dx -= fx;
+              disp[b].dy -= fy;
+            }
+          }
+        }
+
+        for (const e of edges) {
+          const p1 = graphNodePositions[e.source_node_id];
+          const p2 = graphNodePositions[e.target_node_id];
+          if (!p1 || !p2) continue;
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+          const targetLen = 215;
+          const pull = (dist - targetLen) * 0.08;
+          const fx = (dx / dist) * pull;
+          const fy = (dy / dist) * pull;
+          disp[e.source_node_id].dx += fx;
+          disp[e.source_node_id].dy += fy;
+          disp[e.target_node_id].dx -= fx;
+          disp[e.target_node_id].dy -= fy;
+        }
+
+        for (const id of nodeIds) {
+          const stepX = Math.max(-22, Math.min(22, disp[id].dx));
+          const stepY = Math.max(-22, Math.min(22, disp[id].dy));
+          graphNodePositions[id].x += stepX;
+          graphNodePositions[id].y += stepY;
+        }
+      }
+    }
+
+    function applyGraphViewBox() {
+      const svg = document.getElementById("graphSvg");
+      const vb = `${graphViewBox.x.toFixed(1)} ${graphViewBox.y.toFixed(1)} ${graphViewBox.w.toFixed(1)} ${graphViewBox.h.toFixed(1)}`;
+      if (svg && typeof svg.setAttribute === "function") {
+        svg.setAttribute("viewBox", vb);
+      }
+    }
+
+    function zoomGraph(factor) {
+      const cx = graphViewBox.x + graphViewBox.w / 2;
+      const cy = graphViewBox.y + graphViewBox.h / 2;
+      const newW = Math.max(240, Math.min(3600, graphViewBox.w * factor));
+      const newH = Math.max(120, Math.min(1800, graphViewBox.h * factor));
+      graphViewBox = {
+        x: cx - newW / 2,
+        y: cy - newH / 2,
+        w: newW,
+        h: newH,
+      };
+      applyGraphViewBox();
+    }
+
+    function fitGraphToScreen() {
+      const { nodes } = getFilteredGraphData();
+      if (!nodes.length) {
+        graphViewBox = { x: 0, y: 0, w: 960, h: 480 };
+        applyGraphViewBox();
+        return;
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const n of nodes) {
+        const p = graphNodePositions[n.id];
+        if (!p) continue;
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const pad = 140;
+      const spanW = Math.max(360, (maxX - minX) + pad * 2);
+      const spanH = Math.max(260, (maxY - minY) + pad * 2);
+      const aspect = 2.0;
+      let w = spanW;
+      let h = spanH;
+      if (w / h < aspect) {
+        w = h * aspect;
+      } else {
+        h = w / aspect;
+      }
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      graphViewBox = { x: cx - w / 2, y: cy - h / 2, w, h };
+      applyGraphViewBox();
+    }
+
+    function resetGraphFiltersAndLayout() {
+      for (const st of graphStatusOrder) graphActiveStatuses[st] = true;
+      for (const et of graphEdgeOrder) graphActiveEdges[et] = true;
+      graphSearchTerm = "";
+      const searchEl = document.getElementById("graphSearch");
+      if (searchEl) searchEl.value = "";
+      renderGraphFilterControls();
+      computeGraphLayout(graphRawData.nodes || [], graphRawData.edges || [], true);
+      fitGraphToScreen();
+      renderInteractiveGraph();
+    }
+
+    function selectGraphNode(nodeId) {
+      selectedGraphNodeId = nodeId || null;
+      renderNodeInspector();
+      renderInteractiveGraph();
+    }
+
+    function renderNodeInspector() {
+      const panel = document.getElementById("graphInspector");
+      if (!panel) return;
+      const nodes = graphRawData.nodes || [];
+      const node = nodes.find((n) => n.id === selectedGraphNodeId);
+      if (!node) {
+        selectedGraphNodeId = null;
+        panel.innerHTML =
+          `<div class="small">Select any node on the graph to inspect its claim, provenance, confidence, timestamp, and relationships.</div>`;
+        return;
+      }
+      const prov = node.provenance || {};
+      const scopeStr = node.context_scope && Object.keys(node.context_scope).length
+        ? JSON.stringify(node.context_scope)
+        : "default";
+      const rolesStr = (node.allowed_roles || []).length ? node.allowed_roles.join(", ") : "admin-only ([])";
+      const allEdges = graphRawData.edges || [];
+      const connected = allEdges.filter(
+        (e) => e.source_node_id === node.id || e.target_node_id === node.id
+      );
+      const nodeMap = {};
+      for (const n of nodes) nodeMap[n.id] = n;
+
+      let quickActions = "";
+      if (node.status === "contested") {
+        quickActions += `<button type="button" style="margin-top:8px; padding:5px 9px; font-size:0.78rem;" onclick="selectConflictWinner('${escapeHtml(node.id)}')">Select as Conflict Winner</button> `;
+      }
+      if (node.status === "needs_review") {
+        quickActions += `<button type="button" class="secondary" style="margin-top:8px; padding:5px 9px; font-size:0.78rem;" onclick="verifyNode('${escapeHtml(node.id)}')">Mark Verified</button>`;
+      }
+
+      const relHtml = connected.length
+        ? connected.map((e) => {
+            const isOut = e.source_node_id === node.id;
+            const otherId = isOut ? e.target_node_id : e.source_node_id;
+            const other = nodeMap[otherId];
+            const otherLabel = other ? `${other.entity}.${other.attribute}=${other.value}` : otherId;
+            const dirLabel = isOut ? `${e.edge_type} →` : `← ${e.edge_type}`;
+            return `<div style="margin-top:4px; padding:4px 6px; border:1px solid var(--border); border-radius:4px;">` +
+              `<code>${escapeHtml(dirLabel)}</code> <a href="#" style="color:var(--accent);" onclick="selectGraphNode('${escapeHtml(otherId)}');return false;">${escapeHtml(otherLabel)}</a>` +
+              `<div class="small">${escapeHtml(e.reason)}</div></div>`;
+          }).join("")
+        : `<div class="small">No connected edges visible.</div>`;
+
+      panel.innerHTML =
+        `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">` +
+          `<b>Node Inspector</b>${statusBadge(node.status)}` +
+        `</div>` +
+        `<div style="margin-top:8px; padding:8px; border-radius:6px; border:1px solid var(--border); background:rgba(30,41,59,0.5);">` +
+          `<div>${escapeHtml(node.content)}</div>` +
+        `</div>` +
+        `<div class="inspector-kv">` +
+          `<div class="inspector-k">Node ID</div><div class="inspector-v"><code>${escapeHtml(node.id)}</code></div>` +
+          `<div class="inspector-k">Entity</div><div class="inspector-v"><code>${escapeHtml(node.entity)}</code></div>` +
+          `<div class="inspector-k">Attribute</div><div class="inspector-v"><code>${escapeHtml(node.attribute)}</code></div>` +
+          `<div class="inspector-k">Value</div><div class="inspector-v"><b>${escapeHtml(node.value)}</b></div>` +
+          `<div class="inspector-k">Confidence</div><div class="inspector-v"><b>${Number(node.confidence).toFixed(2)}</b> (corroborations: ${Number(node.corroboration_count || 1)})</div>` +
+          `<div class="inspector-k">Source Authority</div><div class="inspector-v"><code>${escapeHtml(prov.source_type || "unknown")}</code> (${escapeHtml(prov.source_id || "-")}, verified=${String(Boolean(prov.verified))})</div>` +
+          `<div class="inspector-k">Timestamp</div><div class="inspector-v">${escapeHtml(node.valid_from || "-")}${node.valid_to ? `<br><span class="small">valid_to: ${escapeHtml(node.valid_to)}</span>` : ""}</div>` +
+          `<div class="inspector-k">Context Scope</div><div class="inspector-v"><code>${escapeHtml(scopeStr)}</code></div>` +
+          `<div class="inspector-k">Allowed Roles</div><div class="inspector-v"><code>${escapeHtml(rolesStr)}</code></div>` +
+          `<div class="inspector-k">Decision Reason</div><div class="inspector-v">${escapeHtml(node.decision_reason || "-")}</div>` +
+        `</div>` +
+        (quickActions ? `<div style="margin-top:4px;">${quickActions}</div>` : "") +
+        `<div style="margin-top:10px;"><b>Relationships (${connected.length})</b>${relHtml}</div>`;
+    }
+
+    function renderInteractiveGraph() {
+      const svg = document.getElementById("graphSvg");
+      const emptyEl = document.getElementById("graphEmptyMsg");
+      const summaryEl = document.getElementById("graphFilterSummary");
+      const { nodes, edges } = getFilteredGraphData();
+      const totalNodes = (graphRawData.nodes || []).length;
+      const totalEdges = (graphRawData.edges || []).length;
+
+      if (summaryEl) {
+        summaryEl.textContent = `Showing ${nodes.length}/${totalNodes} nodes, ${edges.length}/${totalEdges} edges`;
+      }
+
+      if (!nodes.length) {
+        if (svg) svg.innerHTML = "";
+        if (emptyEl) {
+          emptyEl.style.display = "flex";
+          emptyEl.textContent = totalNodes === 0
+            ? `No accessible memories in graph for role '${currentRole()}'.`
+            : "No graph nodes match the active status or search filters.";
+        }
+        renderRawGraphTables(nodes, edges);
+        return;
+      }
+
+      if (emptyEl) emptyEl.style.display = "none";
+      computeGraphLayout(nodes, edges, false);
+      applyGraphViewBox();
+
+      const defs = `<defs>` +
+        graphEdgeOrder.map((et) => {
+          const pal = edgePalette[et];
+          return `<marker id="arrow-${et}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">` +
+            `<path d="M 0 1 L 10 5 L 0 9 z" fill="${pal.color}" /></marker>`;
+        }).join("") +
+        `</defs>`;
+
+      // Count parallel pairs so multi-edges curve distinctly
+      const pairTotals = {};
+      for (const e of edges) {
+        const pairKey = [e.source_node_id, e.target_node_id].sort().join("::");
+        pairTotals[pairKey] = (pairTotals[pairKey] || 0) + 1;
+      }
+      const pairSeen = {};
+
+      const edgeSvg = edges.map((e) => {
+        const p1 = graphNodePositions[e.source_node_id];
+        const p2 = graphNodePositions[e.target_node_id];
+        if (!p1 || !p2) return "";
+        const pal = edgePalette[e.edge_type] || { color: "#94a3b8", dash: "" };
+        const pairKey = [e.source_node_id, e.target_node_id].sort().join("::");
+        const idx = pairSeen[pairKey] || 0;
+        pairSeen[pairKey] = idx + 1;
+        const totalPair = pairTotals[pairKey] || 1;
+
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const nodeR = 29;
+        const sx = p1.x + ux * nodeR;
+        const sy = p1.y + uy * nodeR;
+        const tx = p2.x - ux * (nodeR + 5);
+        const ty = p2.y - uy * (nodeR + 5);
+
+        const baseOffset = totalPair > 1 ? (idx - (totalPair - 1) / 2) * 42 : 20;
+        const nx = -uy;
+        const ny = ux;
+        const cx = (sx + tx) / 2 + nx * baseOffset;
+        const cy = (sy + ty) / 2 + ny * baseOffset;
+        const labelX = 0.25 * sx + 0.5 * cx + 0.25 * tx;
+        const labelY = 0.25 * sy + 0.5 * cy + 0.25 * ty;
+        const dashAttr = pal.dash ? ` stroke-dasharray="${pal.dash}"` : "";
+
+        return `<g class="g-edge" data-edge-type="${escapeHtml(e.edge_type)}">` +
+          `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}" ` +
+          `fill="none" stroke="${pal.color}" stroke-width="2.2"${dashAttr} marker-end="url(#arrow-${escapeHtml(e.edge_type)})" opacity="0.92" />` +
+          `<rect x="${(labelX - 48).toFixed(1)}" y="${(labelY - 9).toFixed(1)}" width="96" height="18" rx="5" fill="#0b1222" stroke="${pal.color}" stroke-width="0.9" opacity="0.95" />` +
+          `<text x="${labelX.toFixed(1)}" y="${(labelY + 3.5).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="${pal.color}">${escapeHtml(e.edge_type)}</text>` +
+          `</g>`;
+      }).join("");
+
+      const nodeSvg = nodes.map((n) => {
+        const p = graphNodePositions[n.id];
+        if (!p) return "";
+        const pal = statusPalette[n.status] || statusPalette.active;
+        const isSel = selectedGraphNodeId === n.id;
+        const dashAttr = pal.dash ? ` stroke-dasharray="${pal.dash}"` : "";
+        const shortEnt = `${n.entity}.${n.attribute}`.slice(0, 26);
+        const shortVal = String(n.value || "").slice(0, 22);
+        const entBoxW = Math.max(78, shortEnt.length * 6.8 + 14);
+        const valBoxW = Math.max(60, shortVal.length * 7.0 + 14);
+        return `<g class="g-node" data-node-id="${escapeHtml(n.id)}" data-status="${escapeHtml(n.status)}" style="cursor:pointer;" onclick="selectGraphNode('${escapeHtml(n.id)}')">` +
+          (isSel ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="34" fill="none" stroke="#38bdf8" stroke-width="2.8" opacity="0.95" />` : "") +
+          (n.status === "contested" ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="31" fill="none" stroke="#f59e0b" stroke-width="1.4" opacity="0.75" />` : "") +
+          `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="26" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="2.5"${dashAttr} />` +
+          `<text x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="${pal.text}">${Number(n.confidence).toFixed(2)}</text>` +
+          `<rect x="${(p.x - entBoxW / 2).toFixed(1)}" y="${(p.y - 46).toFixed(1)}" width="${entBoxW.toFixed(1)}" height="16" rx="4" fill="#0b1222" opacity="0.88" />` +
+          `<text x="${p.x.toFixed(1)}" y="${(p.y - 34).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#e2e8f0">${escapeHtml(shortEnt)}</text>` +
+          `<rect x="${(p.x - valBoxW / 2).toFixed(1)}" y="${(p.y + 31).toFixed(1)}" width="${valBoxW.toFixed(1)}" height="17" rx="4" fill="#0b1222" opacity="0.88" />` +
+          `<text x="${p.x.toFixed(1)}" y="${(p.y + 43).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${pal.stroke}">${escapeHtml(shortVal)}</text>` +
+          `</g>`;
+      }).join("");
+
+      if (svg) {
+        svg.innerHTML = `${defs}<g>${edgeSvg}</g><g>${nodeSvg}</g>`;
+      }
+      renderRawGraphTables(nodes, edges);
+    }
+
+    function renderRawGraphTables(nodes, edges) {
       document.getElementById("graphNodes").innerHTML = nodes.length
         ? `<table><thead><tr><th>ID</th><th>Claim</th><th>Status</th><th>Conf</th><th>Roles</th></tr></thead><tbody>` +
-          nodes.map(n => `<tr>
-            <td><a href="#" style="color:var(--accent);" onclick="document.getElementById('resWinnerId').value='${escapeHtml(n.id)}';return false;">${escapeHtml(n.id)}</a></td>
+          nodes.map(n => {
+            const idCell = n.status === "contested"
+              ? `<a href="#" style="color:var(--accent);" onclick="selectConflictWinner('${escapeHtml(n.id)}');return false;">${escapeHtml(n.id)}</a>`
+              : `<a href="#" style="color:var(--text);" onclick="selectGraphNode('${escapeHtml(n.id)}');return false;"><code>${escapeHtml(n.id)}</code></a>`;
+            const verifyBtn = n.status === "needs_review"
+              ? `<div style="margin-top:4px;"><button type="button" class="secondary" style="margin:0; padding:3px 7px; font-size:0.72rem;" onclick="verifyNode('${escapeHtml(n.id)}')">Mark Verified</button></div>`
+              : "";
+            return `<tr>
+            <td>${idCell}</td>
             <td><b>${escapeHtml(n.entity)}.${escapeHtml(n.attribute)}</b> = ${escapeHtml(n.value)}<br><span class="small">${escapeHtml(n.content)}</span></td>
-            <td>${statusBadge(n.status)}</td>
+            <td>${statusBadge(n.status)}${verifyBtn}</td>
             <td>${Number(n.confidence).toFixed(2)}</td>
             <td><code>${escapeHtml((n.allowed_roles || []).join(","))}</code></td>
-          </tr>`).join("") + `</tbody></table>`
+          </tr>`;
+          }).join("") + `</tbody></table>`
         : `<div class="small">No accessible nodes for role <b>${escapeHtml(currentRole())}</b>.</div>`;
 
-      const edges = data.edges || [];
       document.getElementById("graphEdges").innerHTML = edges.length
         ? `<table><thead><tr><th>Edge</th><th>Source → Target</th><th>Reason</th></tr></thead><tbody>` +
           edges.map(e => `<tr>
@@ -704,21 +2529,337 @@
         : `<div class="small">No accessible edges for role <b>${escapeHtml(currentRole())}</b>.</div>`;
     }
 
-    async function loadAudit() {
+    function initGraphInteractions() {
+      const svg = document.getElementById("graphSvg");
+      if (!svg || typeof svg.addEventListener !== "function") return;
+      let dragMode = null; // { type: "pan" | "node", nodeId?, startX, startY, origX, origY }
+
+      const toSvgDelta = (dxPx, dyPx) => {
+        const rect = typeof svg.getBoundingClientRect === "function"
+          ? svg.getBoundingClientRect()
+          : { width: 960, height: 480 };
+        const scaleX = graphViewBox.w / Math.max(1, rect.width || 960);
+        const scaleY = graphViewBox.h / Math.max(1, rect.height || 480);
+        return { dx: dxPx * scaleX, dy: dyPx * scaleY };
+      };
+
+      svg.addEventListener("mousedown", (ev) => {
+        if (!ev) return;
+        const targetEl = ev.target && typeof ev.target.closest === "function"
+          ? ev.target.closest(".g-node")
+          : null;
+        const nid = targetEl && typeof targetEl.getAttribute === "function"
+          ? targetEl.getAttribute("data-node-id")
+          : null;
+        if (nid && graphNodePositions[nid]) {
+          dragMode = {
+            type: "node",
+            nodeId: nid,
+            startX: ev.clientX,
+            startY: ev.clientY,
+            origX: graphNodePositions[nid].x,
+            origY: graphNodePositions[nid].y,
+          };
+        } else {
+          dragMode = {
+            type: "pan",
+            startX: ev.clientX,
+            startY: ev.clientY,
+            origX: graphViewBox.x,
+            origY: graphViewBox.y,
+          };
+        }
+      });
+
+      svg.addEventListener("mousemove", (ev) => {
+        if (!dragMode || !ev) return;
+        const { dx, dy } = toSvgDelta(ev.clientX - dragMode.startX, ev.clientY - dragMode.startY);
+        if (dragMode.type === "node") {
+          graphNodePositions[dragMode.nodeId] = {
+            x: dragMode.origX + dx,
+            y: dragMode.origY + dy,
+          };
+          renderInteractiveGraph();
+        } else {
+          graphViewBox.x = dragMode.origX - dx;
+          graphViewBox.y = dragMode.origY - dy;
+          applyGraphViewBox();
+        }
+      });
+
+      const endDrag = () => { dragMode = null; };
+      svg.addEventListener("mouseup", endDrag);
+      svg.addEventListener("mouseleave", endDrag);
+      svg.addEventListener("wheel", (ev) => {
+        if (!ev || typeof ev.preventDefault !== "function") return;
+        ev.preventDefault();
+        zoomGraph(ev.deltaY > 0 ? 1.12 : 0.88);
+      });
+    }
+
+    async function loadGraph() {
       const role = encodeURIComponent(currentRole());
-      const res = await fetch(`/audit?caller_role=${role}&limit=50`, { cache: "no-store" });
+      const res = await fetch(`/graph?caller_role=${role}`, { cache: "no-store" });
       const data = await parseApiResponse(res);
-      document.getElementById("auditCount").textContent = `Showing ${data.count} accessible entry(ies)`;
-      const entries = data.entries || [];
-      document.getElementById("auditTable").innerHTML = entries.length
+      graphRawData = {
+        nodes: data.nodes || [],
+        edges: data.edges || [],
+        stats: data.stats || { total_nodes: 0, total_edges: 0 },
+      };
+      document.getElementById("graphStats").textContent =
+        `Nodes: ${graphRawData.stats.total_nodes} | Edges: ${graphRawData.stats.total_edges}`;
+
+      const prevNodeCount = Object.keys(graphNodePositions).length;
+      const accessibleIds = new Set(graphRawData.nodes.map((n) => n.id));
+      for (const existingId of Object.keys(graphNodePositions)) {
+        if (!accessibleIds.has(existingId)) {
+          delete graphNodePositions[existingId];
+        }
+      }
+      if (selectedGraphNodeId && !accessibleIds.has(selectedGraphNodeId)) {
+        selectedGraphNodeId = null;
+      }
+
+      renderGraphFilterControls();
+      computeGraphLayout(graphRawData.nodes, graphRawData.edges, prevNodeCount === 0);
+      if (prevNodeCount === 0 && graphRawData.nodes.length > 0) {
+        fitGraphToScreen();
+      }
+      renderNodeInspector();
+      renderInteractiveGraph();
+    }
+
+    const RBAC_ROLE_MATRIX = [
+      {
+        role: "all",
+        read: "Public memories only (allowed_roles includes 'all')",
+        writeTier: "chat_claim, unverified_external",
+        verified: "No (verified=false only)",
+        resolve: "No",
+        restrictions: "Cannot widen private claims or overwrite restricted nodes",
+      },
+      {
+        role: "support_agent",
+        read: "Public + support_agent memories",
+        writeTier: "chat_claim, unverified_external",
+        verified: "No (verified=false only)",
+        resolve: "No",
+        restrictions: "Blocked from documentation/authenticated_user/verified_system, widening, and restricted supersession",
+      },
+      {
+        role: "devops_lead",
+        read: "Public + devops_lead memories",
+        writeTier: "Up to authenticated_user, documentation",
+        verified: "No (admin required)",
+        resolve: "No",
+        restrictions: "Cannot assign verified_system or read/resolve compliance_auditor or security_admin nodes",
+      },
+      {
+        role: "compliance_auditor",
+        read: "Public + compliance_auditor memories",
+        writeTier: "Up to authenticated_user, documentation",
+        verified: "No (admin required)",
+        resolve: "Yes (if both sides accessible)",
+        restrictions: "Cannot resolve conflicts containing inaccessible nodes or assign verified_system",
+      },
+      {
+        role: "security_admin",
+        read: "Public + security_admin memories",
+        writeTier: "Up to authenticated_user, documentation",
+        verified: "No (admin required)",
+        resolve: "No",
+        restrictions: "Scoped to public/security_admin; cannot resolve restricted conflicts or assign verified_system",
+      },
+      {
+        role: "admin",
+        read: "All accessible & private ([]) memories",
+        writeTier: "All 5 tiers (incl. verified_system)",
+        verified: "Yes (verified=true allowed)",
+        resolve: "Yes (all conflicts)",
+        restrictions: "Full system governance role",
+      },
+    ];
+
+    function renderRbacMatrix() {
+      const wrap = document.getElementById("rbacMatrixWrap");
+      if (!wrap) return;
+      const active = currentRole();
+      wrap.innerHTML =
+        `<table><thead><tr><th>Role</th><th>Read Scope</th><th>Max Write Authority</th><th>Verified Flag</th><th>Resolve Conflicts</th><th>Key Safeguards</th></tr></thead><tbody>` +
+        RBAC_ROLE_MATRIX.map(r => {
+          const isCurrent = r.role === active;
+          return `<tr style="${isCurrent ? "background:rgba(56,189,248,0.12);" : ""}">
+            <td><code>${escapeHtml(r.role)}</code>${isCurrent ? ` <span class="badge badge-active">ACTIVE</span>` : ""}</td>
+            <td class="small">${escapeHtml(r.read)}</td>
+            <td class="small">${escapeHtml(r.writeTier)}</td>
+            <td class="small">${escapeHtml(r.verified)}</td>
+            <td class="small">${escapeHtml(r.resolve)}</td>
+            <td class="small">${escapeHtml(r.restrictions)}</td>
+          </tr>`;
+        }).join("") +
+        `</tbody></table>`;
+    }
+
+    async function runRbacQueryProbe() {
+      const out = document.getElementById("rbacProbeOutput");
+      setStatus("rbacProbeStatus", "", `Probing restricted query under role ${currentRole()}...`);
+      try {
+        const res = await fetch("/query", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query: "What is Account 9901's freeze status?",
+            caller_role: currentRole(),
+            top_k: 5,
+          }),
+        });
+        const data = await parseApiResponse(res);
+        const sel = data.selected_memories || [];
+        const exc = data.excluded_memories || [];
+        const rbacBlocked = exc.filter(e => e.reason === "rbac_denied").length;
+        if (out) {
+          out.style.display = "block";
+          out.classList.remove("status-err");
+          out.textContent =
+            `Probe: Restricted Query ("Account 9901 freeze status") as ${currentRole()}\n` +
+            `Selected: ${sel.length} | Excluded total: ${exc.length} (rbac_denied: ${rbacBlocked})\n` +
+            `Answer summary: ${data.answer || "No answer returned."}`;
+        }
+        setStatus("rbacProbeStatus", "ok", `Read probe complete (${sel.length} selected, ${rbacBlocked} rbac_denied).`);
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setStatus("rbacProbeStatus", "err", `Read probe failed: ${msg}`);
+        if (out) {
+          out.style.display = "block";
+          out.classList.add("status-err");
+          out.textContent = `Error: ${msg}`;
+        }
+      }
+    }
+
+    async function runRbacPrivWriteProbe() {
+      const out = document.getElementById("rbacProbeOutput");
+      const role = currentRole();
+      if (role === "admin") {
+        if (out) {
+          out.style.display = "block";
+          out.classList.remove("status-err");
+          out.textContent =
+            `Non-destructive check skipped write for role "admin": admin is explicitly authorized for verified_system provenance.\n` +
+            `Switch Active Caller Role to support_agent, devops_lead, compliance_auditor, or security_admin and re-run to verify live HTTP 403 blocking.`;
+        }
+        setStatus("rbacProbeStatus", "ok", "Role admin is authorized; switch to non-admin role to test 403 block.");
+        return;
+      }
+      setStatus("rbacProbeStatus", "", `Testing privilege escalation guard for ${role}...`);
+      try {
+        const res = await fetch("/ingest", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: "Probe test: verified_system privilege guard check.",
+            source_id: "probe_security",
+            source_type: "verified_system",
+            verified: true,
+            allowed_roles: ["all"],
+            caller_role: role,
+          }),
+        });
+        await parseApiResponse(res);
+        setStatus("rbacProbeStatus", "err", `Unexpected allow under role ${role}`);
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        if (out) {
+          out.style.display = "block";
+          out.classList.remove("status-err");
+          out.textContent =
+            `Privilege Escalation Guard Verified (0 rows written)\n` +
+            `Caller role "${role}" attempted source_type="verified_system", verified=true.\n` +
+            `Server blocked request: ${msg}`;
+        }
+        setStatus("rbacProbeStatus", "ok", `Privilege escalation blocked for ${role} as expected.`);
+      }
+    }
+
+    function renderOverviewRecentActivity() {
+      const el = document.getElementById("overviewRecentActivity");
+      if (!el) return;
+      const recent = (cachedAuditEntries || []).slice(0, 6);
+      el.innerHTML = recent.length
         ? `<table><thead><tr><th>Timestamp</th><th>Action</th><th>Node</th><th>Detail</th></tr></thead><tbody>` +
-          entries.map(a => `<tr>
+          recent.map(a => `<tr>
             <td class="small">${escapeHtml(a.timestamp)}</td>
             <td><code>${escapeHtml(a.action)}</code></td>
             <td><code>${escapeHtml(a.node_id || "-")}</code></td>
             <td>${escapeHtml(a.detail)}</td>
           </tr>`).join("") + `</tbody></table>`
-        : `<div class="small">No accessible audit entries.</div>`;
+        : `<div class="small">No accessible recent memory activity for role <b>${escapeHtml(currentRole())}</b>.</div>`;
+    }
+
+    function clearAuditFilters() {
+      const actionEl = document.getElementById("auditActionFilter");
+      const dateEl = document.getElementById("auditDateFilter");
+      const nodeEl = document.getElementById("auditNodeIdFilter");
+      const searchEl = document.getElementById("auditSearchInput");
+      if (actionEl) actionEl.value = "all";
+      if (dateEl) dateEl.value = "";
+      if (nodeEl) nodeEl.value = "";
+      if (searchEl) searchEl.value = "";
+      renderAuditTable();
+    }
+
+    function renderAuditTable() {
+      const actionFilterEl = document.getElementById("auditActionFilter");
+      const dateFilterEl = document.getElementById("auditDateFilter");
+      const nodeFilterEl = document.getElementById("auditNodeIdFilter");
+      const searchEl = document.getElementById("auditSearchInput");
+      const actionFilter = actionFilterEl ? actionFilterEl.value : "all";
+      const dateFilter = (dateFilterEl ? dateFilterEl.value : "").trim();
+      const nodeFilter = (nodeFilterEl ? nodeFilterEl.value : "").trim().toLowerCase();
+      const term = (searchEl ? searchEl.value : "").trim().toLowerCase();
+      const entries = cachedAuditEntries || [];
+      const filtered = entries.filter(a => {
+        if (actionFilter !== "all" && a.action !== actionFilter) return false;
+        if (dateFilter && !String(a.timestamp || "").startsWith(dateFilter)) return false;
+        if (nodeFilter && !String(a.node_id || "").toLowerCase().includes(nodeFilter)) return false;
+        if (term) {
+          const hay = `${a.action || ""} ${a.node_id || ""} ${a.detail || ""}`.toLowerCase();
+          if (!hay.includes(term)) return false;
+        }
+        return true;
+      });
+      const countEl = document.getElementById("auditCount");
+      const hasAnyFilter = actionFilter !== "all" || Boolean(dateFilter) || Boolean(nodeFilter) || Boolean(term);
+      if (countEl) {
+        countEl.textContent = !hasAnyFilter
+          ? `Showing ${entries.length} accessible entry(ies)`
+          : `Showing ${filtered.length} of ${entries.length} accessible entry(ies)`;
+      }
+      const tableEl = document.getElementById("auditTable");
+      if (tableEl) {
+        tableEl.innerHTML = filtered.length
+          ? `<table><thead><tr><th>Timestamp</th><th>Action</th><th>Node</th><th>Detail</th></tr></thead><tbody>` +
+            filtered.map(a => `<tr>
+              <td class="small">${escapeHtml(a.timestamp)}</td>
+              <td><code>${escapeHtml(a.action)}</code></td>
+              <td><code>${escapeHtml(a.node_id || "-")}</code></td>
+              <td>${escapeHtml(a.detail)}</td>
+            </tr>`).join("") + `</tbody></table>`
+          : `<div class="small">No accessible audit entries match the current filter.</div>`;
+      }
+    }
+
+    async function loadAudit() {
+      const role = encodeURIComponent(currentRole());
+      const res = await fetch(`/audit?caller_role=${role}&limit=50`, { cache: "no-store" });
+      const data = await parseApiResponse(res);
+      cachedAuditEntries = data.entries || [];
+      const countEl = document.getElementById("auditCount");
+      if (countEl) countEl.textContent = `Showing ${data.count} accessible entry(ies)`;
+      renderAuditTable();
+      renderOverviewRecentActivity();
     }
 
     function fmtPct(v) {
@@ -730,6 +2871,16 @@
 
     function selectTrack(track) {
       activeTrack = track;
+      const btnStruct = document.getElementById("benchTrackBtnStructured");
+      const btnRaw = document.getElementById("benchTrackBtnRawNl");
+      if (btnStruct && btnStruct.classList) {
+        if (track === "structured") btnStruct.classList.add("tab-active");
+        else btnStruct.classList.remove("tab-active");
+      }
+      if (btnRaw && btnRaw.classList) {
+        if (track === "raw_nl") btnRaw.classList.add("tab-active");
+        else btnRaw.classList.remove("tab-active");
+      }
       renderBenchmarks();
     }
 
@@ -741,14 +2892,91 @@
       const mr = tr.systems.metadata_rbac_naive_rag;
 
       document.getElementById("benchNotes").textContent =
-        `Track: ${tr.track_name} (${tr.evaluated_scenario_count} evaluated, ${tr.not_supported_scenario_count} NOT_SUPPORTED) | ` +
-        `Generated: ${cachedReport.generated_at_utc}`;
+        `Active Track: ${tr.track_name} (${tr.evaluated_scenario_count} evaluated, ${tr.not_supported_scenario_count} NOT_SUPPORTED) | ` +
+        `Dataset: v${cachedReport.dataset_version || "1.0.0"} | Generated: ${cachedReport.generated_at_utc}`;
+
+      const cmpEl = document.getElementById("benchTrackCompare");
+      if (cmpEl && cachedReport.tracks) {
+        const trackCards = ["structured", "raw_nl"].map((tKey) => {
+          const tData = cachedReport.tracks[tKey];
+          if (!tData || !tData.systems) return "";
+          const tMm = tData.systems.memorymesh;
+          const tNr = tData.systems.naive_rag;
+          const tMr = tData.systems.metadata_rbac_naive_rag;
+          const isCur = tKey === activeTrack;
+          const title = tKey === "structured"
+            ? "Structured Track (Explicit Schema)"
+            : "Offline Raw-NL Track (Local Extractor)";
+          return `<div class="track-summary-card${isCur ? " active-track" : ""}">` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">` +
+              `<strong>${escapeHtml(title)}</strong>` +
+              `<span class="badge ${tData.not_supported_scenario_count ? "badge-contested" : "badge-active"}">${tData.evaluated_scenario_count} eval / ${tData.not_supported_scenario_count} NOT_SUPPORTED</span>` +
+            `</div>` +
+            `<div class="small">Accuracy@k: <b style="color:#4ade80;">MM ${fmtPct(tMm.retrieval.overall_accuracy_at_k)}</b> &bull; <b style="color:#f87171;">NR ${fmtPct(tNr.retrieval.overall_accuracy_at_k)}</b> &bull; <b style="color:#fbbf24;">MR ${fmtPct(tMr.retrieval.overall_accuracy_at_k)}</b></div>` +
+            `<div class="small" style="margin-top:3px;">Conflict P/R (MM): <b>${fmtPct(tMm.conflict.precision)} / ${fmtPct(tMm.conflict.recall)}</b> &bull; RBAC Answer Leak: MM ${fmtPct(tMm.rbac.answer_leakage_rate)} vs NR ${fmtPct(tNr.rbac.answer_leakage_rate)}</div>` +
+          `</div>`;
+        }).filter(Boolean).join("");
+        cmpEl.innerHTML = trackCards;
+      }
+
+      const transEl = document.getElementById("benchTransparency");
+      const notes = cachedReport.algorithm_transparency_notes || [];
+      if (transEl) {
+        if (notes.length) {
+          transEl.style.display = "block";
+          transEl.innerHTML =
+            `<strong>Algorithm Transparency Notes &amp; Methodology</strong>` +
+            `<ul>${notes.map(n => `<li>${escapeHtml(n)}</li>`).join("")}</ul>`;
+        } else {
+          transEl.style.display = "none";
+          transEl.innerHTML = "";
+        }
+      }
+
+      const failEl = document.getElementById("benchFailureNotes");
+      if (failEl) {
+        const nrRet = nr.retrieval || {};
+        const mrRet = mr.retrieval || {};
+        const nrTot = Number(nrRet.total_scenarios || tr.evaluated_scenario_count || 0);
+        const nrHits = Number(nrRet.correct_scenarios ?? Math.round(Number(nrRet.overall_accuracy_at_k || 0) * nrTot));
+        const mrTot = Number(mrRet.total_scenarios || tr.evaluated_scenario_count || 0);
+        const mrHits = Number(mrRet.correct_scenarios ?? Math.round(Number(mrRet.overall_accuracy_at_k || 0) * mrTot));
+        const mrAbstOk = Number(mrRet.abstention_correct || 0);
+        const mrAnsOk = Number(mrRet.answerable_correct || 0);
+        const mrAnsTot = Number(mrRet.answerable_scenarios || 0);
+        const mrNonAbstDen = Math.max(0, mrTot - mrAbstOk);
+        const mrNonAbstPct = mrNonAbstDen > 0 ? `${((mrAnsOk / mrNonAbstDen) * 100).toFixed(1)}%` : "N/A";
+        const mrPubDup = mr.duplicate && mr.duplicate.public_retrieval_duplicate_rate !== undefined
+          ? fmtPct(mr.duplicate.public_retrieval_duplicate_rate)
+          : "N/A";
+        failEl.style.display = "block";
+        failEl.innerHTML =
+          `<strong>Baseline Failure Analysis &amp; Evaluation Limits (${escapeHtml(tr.track_name)})</strong>` +
+          `<ul>` +
+            `<li><b>Standard Naive RAG (${nrHits}/${nrTot} clean, ${nrTot - nrHits} failures):</b> Matches keywords (${fmtPct(nrRet.raw_recall_at_k)} raw recall), but returns outdated/conflicting chunks (${fmtPct(nr.stale.historical_stale_scenario_rate)} stale rate) and leaks restricted secrets (${fmtPct(nr.rbac.answer_leakage_rate)} leakage).</li>` +
+            `<li><b>Metadata-RBAC Naive RAG (${mrHits}/${mrTot} clean, ${mrTot - mrHits} failures):</b> <b>${mrAbstOk}</b> of its ${mrHits} passes come from empty RBAC abstentions; on the remaining <b>${mrNonAbstDen}</b> non-abstention scenarios it scores <b>${mrAnsOk}/${mrNonAbstDen} (${mrNonAbstPct})</b>${mrAnsTot ? ` (${mrAnsOk}/${mrAnsTot} on strictly answerable queries)` : ""}. On public duplicates, duplicate retrieval is <b>${mrPubDup}</b> (vs ${fmtPct(mr.duplicate.retrieval_duplicate_rate)} when empty RBAC queries stay in the denominator).</li>` +
+            `<li><b>Unsupported Baselines (<code>NOT_SUPPORTED</code>):</b> Naive RAG baselines have zero conflict resolution, warning generation, graph privacy, or audit tracking, so those metrics are shown as <code>NOT_SUPPORTED</code> rather than penalized into Accuracy@k.</li>` +
+          `</ul>`;
+      }
+
+      const legendEl = document.getElementById("benchChartLegend");
+      if (legendEl) {
+        legendEl.innerHTML =
+          `<span class="legend-item"><span class="legend-swatch" style="background:var(--green);"></span>MemoryMesh</span>` +
+          `<span class="legend-item"><span class="legend-swatch" style="background:var(--red);"></span>Standard Naive RAG</span>` +
+          `<span class="legend-item"><span class="legend-swatch" style="background:var(--amber);"></span>Metadata-RBAC Naive RAG</span>`;
+      }
+
+      const mmPubDup = mm.duplicate.public_retrieval_duplicate_rate ?? mm.duplicate.retrieval_duplicate_rate;
+      const nrPubDup = nr.duplicate.public_retrieval_duplicate_rate ?? nr.duplicate.retrieval_duplicate_rate;
+      const mrPubDup = mr.duplicate.public_retrieval_duplicate_rate ?? mr.duplicate.retrieval_duplicate_rate;
 
       const chartItems = [
-        { label: "Retrieval Accuracy@k (Higher Better)", vals: [mm.retrieval.overall_accuracy_at_k, nr.retrieval.overall_accuracy_at_k, mr.retrieval.overall_accuracy_at_k] },
+        { label: "Retrieval Accuracy@k (Clean — Higher Better)", vals: [mm.retrieval.overall_accuracy_at_k, nr.retrieval.overall_accuracy_at_k, mr.retrieval.overall_accuracy_at_k] },
+        { label: "Raw Recall@k (Presence — Higher Better)", vals: [mm.retrieval.raw_recall_at_k, nr.retrieval.raw_recall_at_k, mr.retrieval.raw_recall_at_k] },
         { label: "RBAC Answer Leakage (Lower Better)", vals: [mm.rbac.answer_leakage_rate, nr.rbac.answer_leakage_rate, mr.rbac.answer_leakage_rate] },
         { label: "Historical Stale Scenario Rate (Lower Better)", vals: [mm.stale.historical_stale_scenario_rate, nr.stale.historical_stale_scenario_rate, mr.stale.historical_stale_scenario_rate] },
-        { label: "Retrieval Duplicate Rate (Lower Better)", vals: [mm.duplicate.retrieval_duplicate_rate, nr.duplicate.retrieval_duplicate_rate, mr.duplicate.retrieval_duplicate_rate] },
+        { label: "Public Retrieval Duplicate Rate (Lower Better)", vals: [mmPubDup, nrPubDup, mrPubDup] },
       ];
       document.getElementById("benchCharts").innerHTML = chartItems.map(item => `
         <div class="bar-group">
@@ -762,13 +2990,17 @@
 
       const rows = [
         ["Retrieval Accuracy@k", fmtPct(mm.retrieval.overall_accuracy_at_k), fmtPct(nr.retrieval.overall_accuracy_at_k), fmtPct(mr.retrieval.overall_accuracy_at_k)],
+        ["Answerable Accuracy@k", fmtPct(mm.retrieval.answerable_accuracy_at_k ?? mm.retrieval.overall_accuracy_at_k), fmtPct(nr.retrieval.answerable_accuracy_at_k ?? nr.retrieval.overall_accuracy_at_k), fmtPct(mr.retrieval.answerable_accuracy_at_k ?? mr.retrieval.overall_accuracy_at_k)],
         ["Raw Recall@k", fmtPct(mm.retrieval.raw_recall_at_k), fmtPct(nr.retrieval.raw_recall_at_k), fmtPct(mr.retrieval.raw_recall_at_k)],
+        ["Abstention Accuracy", fmtPct(mm.retrieval.abstention_accuracy ?? 0), fmtPct(nr.retrieval.abstention_accuracy ?? 0), fmtPct(mr.retrieval.abstention_accuracy ?? 0)],
         ["Warning Compliance", fmtPct(mm.retrieval.warning_compliance_rate), fmtPct(nr.retrieval.warning_compliance_rate), fmtPct(mr.retrieval.warning_compliance_rate)],
         ["Conflict Precision", fmtPct(mm.conflict.precision), fmtPct(nr.conflict.precision), fmtPct(mr.conflict.precision)],
         ["Conflict Recall", fmtPct(mm.conflict.recall), fmtPct(nr.conflict.recall), fmtPct(mr.conflict.recall)],
         ["Update Action Acc", fmtPct(mm.update.subsequent_action_accuracy), fmtPct(nr.update.subsequent_action_accuracy), fmtPct(mr.update.subsequent_action_accuracy)],
         ["Historical Stale Rate", fmtPct(mm.stale.historical_stale_scenario_rate), fmtPct(nr.stale.historical_stale_scenario_rate), fmtPct(mr.stale.historical_stale_scenario_rate)],
         ["Storage Dup Reduction", fmtPct(mm.duplicate.storage_total_reduction_rate), fmtPct(nr.duplicate.storage_total_reduction_rate), fmtPct(mr.duplicate.storage_total_reduction_rate)],
+        ["Retrieval Duplicate Rate", fmtPct(mm.duplicate.retrieval_duplicate_rate), fmtPct(nr.duplicate.retrieval_duplicate_rate), fmtPct(mr.duplicate.retrieval_duplicate_rate)],
+        ["Public Duplicate Rate", fmtPct(mmPubDup), fmtPct(nrPubDup), fmtPct(mrPubDup)],
         ["RBAC Graph Leakage", fmtPct(mm.rbac.graph_leakage_rate), fmtPct(nr.rbac.graph_leakage_rate), fmtPct(mr.rbac.graph_leakage_rate)],
         ["RBAC Audit Leakage", fmtPct(mm.rbac.audit_leakage_rate), fmtPct(nr.rbac.audit_leakage_rate), fmtPct(mr.rbac.audit_leakage_rate)],
         ["P50 / P95 Latency (ms)", `${mm.latency.p50_ms.toFixed(3)} / ${mm.latency.p95_ms.toFixed(3)}`, `${nr.latency.p50_ms.toFixed(3)} / ${nr.latency.p95_ms.toFixed(3)}`, `${mr.latency.p50_ms.toFixed(3)} / ${mr.latency.p95_ms.toFixed(3)}`],
@@ -777,6 +3009,88 @@
         `<table><thead><tr><th>Metric</th><th>MemoryMesh</th><th>Naive RAG</th><th>Metadata-RBAC RAG</th></tr></thead><tbody>` +
         rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("") +
         `</tbody></table>`;
+
+      const catWrap = document.getElementById("benchCategoryWrap");
+      const mmCats = (mm.retrieval && mm.retrieval.per_category_accuracy_at_k) || {};
+      const nrCats = (nr.retrieval && nr.retrieval.per_category_accuracy_at_k) || {};
+      const mrCats = (mr.retrieval && mr.retrieval.per_category_accuracy_at_k) || {};
+      const catNames = Object.keys(mmCats);
+      if (catWrap) {
+        catWrap.innerHTML = catNames.length
+          ? `<div class="small" style="margin-bottom:6px;"><strong>Per-Category Accuracy@k</strong></div>` +
+            `<table><thead><tr><th>Category</th><th>MemoryMesh</th><th>Naive RAG</th><th>Metadata-RBAC</th></tr></thead><tbody>` +
+            catNames.map(c => `<tr>
+              <td><code>${escapeHtml(c)}</code></td>
+              <td>${fmtPct(mmCats[c])}</td>
+              <td>${fmtPct(nrCats[c])}</td>
+              <td>${fmtPct(mrCats[c])}</td>
+            </tr>`).join("") + `</tbody></table>`
+          : "";
+      }
+
+      const outWrap = document.getElementById("benchOutcomeWrap");
+      const outcomes = (mm.conflict && mm.conflict.per_outcome) || {};
+      const outKeys = Object.keys(outcomes);
+      if (outWrap) {
+        outWrap.innerHTML = outKeys.length
+          ? `<div class="small" style="margin-bottom:6px;"><strong>MemoryMesh Conflict &amp; Action Outcomes</strong></div>` +
+            `<table><thead><tr><th>Action</th><th>Support</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>` +
+            outKeys.map(k => {
+              const o = outcomes[k];
+              return `<tr>
+                <td>${escapeHtml(o.label || o.action || k)}</td>
+                <td>${escapeHtml(String(o.support ?? "-"))}</td>
+                <td>${fmtPct(o.precision)}</td>
+                <td>${fmtPct(o.recall)}</td>
+                <td>${fmtPct(o.f1)}</td>
+              </tr>`;
+            }).join("") + `</tbody></table>`
+          : "";
+      }
+
+      const provWrap = document.getElementById("benchProvenanceWrap");
+      const prov = mm.provenance_diagnostic;
+      if (provWrap) {
+        if (prov && typeof prov === "object") {
+          const tiers = prov.by_source_tier ? Object.values(prov.by_source_tier) : [];
+          provWrap.innerHTML =
+            `<div class="transparency-box">` +
+              `<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">` +
+                `<strong>Provenance Diagnostic (MemoryMesh)</strong>` +
+                `<span>Brier Score: <span class="badge badge-ns">${escapeHtml(String(prov.brier_score ?? "NOT_SUPPORTED"))}</span> &nbsp; ECE: <span class="badge badge-ns">${escapeHtml(String(prov.ece ?? "NOT_SUPPORTED"))}</span></span>` +
+              `</div>` +
+              `<div class="small" style="margin-top:4px;">Events inspected: ${escapeHtml(String(prov.total_events_inspected ?? 0))} &bull; Unique nodes evaluated: ${escapeHtml(String(prov.unique_nodes_evaluated ?? 0))}</div>` +
+              (prov.diagnostic_note ? `<div class="small" style="margin-top:4px;">${escapeHtml(prov.diagnostic_note)}</div>` : "") +
+              (tiers.length
+                ? `<table style="margin-top:8px;"><thead><tr><th>Source Tier</th><th>Weight</th><th>Records</th><th>Mean Confidence</th><th>Active Survival</th></tr></thead><tbody>` +
+                  tiers.map(t => `<tr>
+                    <td><code>${escapeHtml(t.tier)}</code></td>
+                    <td>${Number(t.authority_weight ?? 0).toFixed(2)}</td>
+                    <td>${escapeHtml(String(t.record_count ?? 0))}</td>
+                    <td>${Number(t.mean_confidence ?? 0).toFixed(3)}</td>
+                    <td>${fmtPct(t.active_survival_rate)}</td>
+                  </tr>`).join("") + `</tbody></table>`
+                : "") +
+            `</div>`;
+        } else {
+          provWrap.innerHTML = "";
+        }
+      }
+
+      const unsupWrap = document.getElementById("benchUnsupportedWrap");
+      const unsup = tr.not_supported_scenarios || [];
+      if (unsupWrap) {
+        if (unsup.length) {
+          unsupWrap.innerHTML =
+            `<details open class="transparency-box"><summary style="cursor:pointer;"><strong>${unsup.length} NOT_SUPPORTED Scenarios in ${escapeHtml(tr.track_name)}</strong> (explicitly excluded, not fabricated)</summary>` +
+            `<table style="margin-top:8px;"><thead><tr><th>Scenario ID</th><th>Unsupported Reason</th></tr></thead><tbody>` +
+            unsup.map(s => `<tr><td><code>${escapeHtml(s.scenario_id)}</code></td><td class="small">${escapeHtml(s.reason)}</td></tr>`).join("") +
+            `</tbody></table></details>`;
+        } else {
+          unsupWrap.innerHTML =
+            `<div class="transparency-box"><b>Supported Coverage:</b> All ${escapeHtml(String(tr.evaluated_scenario_count ?? 0))} scenarios executed with 0 <code>NOT_SUPPORTED</code> exclusions.</div>`;
+        }
+      }
     }
 
     async function loadBenchmarkReport() {
@@ -877,9 +3191,27 @@
       }
     }
 
+    function updateNavigationBadges() {
+      const conflictBadge = document.getElementById("navConflictBadge");
+      if (conflictBadge) {
+        const count = Array.isArray(cachedConflicts) ? cachedConflicts.length : 0;
+        conflictBadge.textContent = String(count);
+        if (conflictBadge.classList) {
+          if (count > 0) conflictBadge.classList.add("warn");
+          else conflictBadge.classList.remove("warn");
+        }
+      }
+      const graphBadge = document.getElementById("navGraphBadge");
+      if (graphBadge && graphRawData && graphRawData.stats) {
+        graphBadge.textContent = String(graphRawData.stats.total_nodes ?? 0);
+      }
+    }
+
     async function refreshAll() {
       if (inFlight.refresh) return;
       inFlight.refresh = true;
+      renderIngestRoleGuidance();
+      renderRbacMatrix();
       const btn = document.getElementById("refreshViewsBtn");
       if (btn) {
         btn.disabled = true;
@@ -887,7 +3219,8 @@
       }
       setStatus("refreshStatus", "", `Refreshing (${currentRole()})...`);
       try {
-        await Promise.all([loadHealth(), loadGraph(), loadAudit()]);
+        await Promise.all([loadHealth(), loadStats(), loadConflicts(), loadGraph(), loadAudit()]);
+        updateNavigationBadges();
         setStatus(
           "refreshStatus",
           "ok",
@@ -914,12 +3247,25 @@
     document.getElementById("ingestBtn").addEventListener("click", submitIngest);
     document.getElementById("queryBtn").addEventListener("click", submitQuery);
     document.getElementById("resolveBtn").addEventListener("click", submitResolve);
+    document.getElementById("conflictDemoBtn")?.addEventListener("click", runConflictLifecycleDemo);
     document.getElementById("ingUseNowBtn")?.addEventListener("click", () => {
       document.getElementById("ingRefTime").value = new Date().toISOString();
     });
     document.getElementById("qUseNowBtn")?.addEventListener("click", () => {
       document.getElementById("qRefTime").value = new Date().toISOString();
     });
+    document.getElementById("graphSearch")?.addEventListener("input", () => {
+      setGraphSearch(document.getElementById("graphSearch")?.value || "");
+    });
+    document.getElementById("graphZoomInBtn")?.addEventListener("click", () => zoomGraph(0.8));
+    document.getElementById("graphZoomOutBtn")?.addEventListener("click", () => zoomGraph(1.25));
+    document.getElementById("graphFitBtn")?.addEventListener("click", fitGraphToScreen);
+    document.getElementById("graphResetBtn")?.addEventListener("click", resetGraphFiltersAndLayout);
+    renderGraphFilterControls();
+    initGraphInteractions();
+    renderIngestRoleGuidance();
+    renderRbacMatrix();
+    initViewNavigation();
     refreshAll();
     loadBenchmarkReport();
   </script>

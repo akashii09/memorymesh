@@ -565,6 +565,129 @@ class MemoryGraphStore:
                     break
         return results
 
+    def get_contested_groups(self, caller_role: str = "all") -> list[dict]:
+        """
+        Return grouped competing CONTESTED memory nodes and their connecting edges,
+        strictly filtered so every node in a returned group is accessible to `caller_role`.
+        """
+        grouped: dict[tuple[str, str, str], list[MemoryNode]] = {}
+        for node in self.get_all_nodes():
+            if node.status != MemoryStatus.CONTESTED:
+                continue
+            scope_key = json.dumps(node.context_scope, sort_keys=True)
+            key = (node.entity.lower(), node.attribute.lower(), scope_key)
+            grouped.setdefault(key, []).append(node)
+
+        accessible_edges = self.get_all_edges(caller_role=caller_role)
+        groups: list[dict] = []
+        for nodes in grouped.values():
+            if len(nodes) < 2:
+                continue
+            if not all(n.is_accessible_to(caller_role) for n in nodes):
+                continue
+            node_ids = {n.id for n in nodes}
+            group_edges = [
+                e
+                for e in accessible_edges
+                if e.source_node_id in node_ids and e.target_node_id in node_ids
+            ]
+            groups.append(
+                {
+                    "entity": nodes[0].entity,
+                    "attribute": nodes[0].attribute,
+                    "context_scope": nodes[0].context_scope,
+                    "nodes": nodes,
+                    "edges": group_edges,
+                }
+            )
+        return groups
+
+    def get_health_stats(self, caller_role: str = "all") -> dict:
+        """
+        Compute RBAC-filtered real-time Memory Health statistics directly from SQLite.
+
+        Duplicate elimination counts distinct in-place merge/dedup audit events
+        (`DEDUP_SAME_SOURCE`, `CONTEST_DUPLICATE_IGNORED`, `CORROBORATE_MERGE`)
+        whose target `node_id` is accessible to `caller_role`, avoiding double counting
+        against `UPDATE_NODE` or `corroboration_count`.
+        """
+        accessible_nodes = [
+            node for node in self.get_all_nodes() if node.is_accessible_to(caller_role)
+        ]
+        accessible_ids = {node.id for node in accessible_nodes}
+
+        by_status: dict[str, int] = {status.value: 0 for status in MemoryStatus}
+        active_confidences: list[float] = []
+        all_confidences: list[float] = []
+        unverified_provenance = 0
+
+        for node in accessible_nodes:
+            by_status[node.status.value] = by_status.get(node.status.value, 0) + 1
+            all_confidences.append(node.confidence)
+            if node.status == MemoryStatus.ACTIVE:
+                active_confidences.append(node.confidence)
+            if not node.provenance.verified:
+                unverified_provenance += 1
+
+        total_memories = len(accessible_nodes)
+        avg_confidence = (
+            round(sum(all_confidences) / total_memories, 4) if total_memories > 0 else 0.0
+        )
+        avg_active_confidence = (
+            round(sum(active_confidences) / len(active_confidences), 4)
+            if active_confidences
+            else 0.0
+        )
+
+        rows = self._conn.execute(
+            """
+            SELECT action, node_id FROM audit_log
+            WHERE action IN ('DEDUP_SAME_SOURCE', 'CONTEST_DUPLICATE_IGNORED', 'CORROBORATE_MERGE')
+            """
+        ).fetchall()
+        same_source_dedups = 0
+        contest_duplicates_ignored = 0
+        corroboration_merges = 0
+        for row in rows:
+            nid = row["node_id"]
+            if nid is None or nid not in accessible_ids:
+                continue
+            action = row["action"]
+            if action == "DEDUP_SAME_SOURCE":
+                same_source_dedups += 1
+            elif action == "CONTEST_DUPLICATE_IGNORED":
+                contest_duplicates_ignored += 1
+            elif action == "CORROBORATE_MERGE":
+                corroboration_merges += 1
+
+        duplicates_eliminated = (
+            same_source_dedups + contest_duplicates_ignored + corroboration_merges
+        )
+        accessible_edges = self.get_all_edges(caller_role=caller_role)
+        contested_groups = len(self.get_contested_groups(caller_role=caller_role))
+
+        return {
+            "caller_role": caller_role,
+            "total_memories": total_memories,
+            "active_memories": by_status[MemoryStatus.ACTIVE.value],
+            "historical_memories": by_status[MemoryStatus.HISTORICAL.value],
+            "contested_memories": by_status[MemoryStatus.CONTESTED.value],
+            "rejected_memories": by_status[MemoryStatus.REJECTED.value],
+            "needs_review_memories": by_status[MemoryStatus.NEEDS_REVIEW.value],
+            "unverified_provenance_memories": unverified_provenance,
+            "contested_groups": contested_groups,
+            "average_confidence": avg_confidence,
+            "average_active_confidence": avg_active_confidence,
+            "duplicates_eliminated": duplicates_eliminated,
+            "duplicate_breakdown": {
+                "same_source_dedups": same_source_dedups,
+                "contest_duplicates_ignored": contest_duplicates_ignored,
+                "corroboration_merges": corroboration_merges,
+            },
+            "total_edges": len(accessible_edges),
+            "by_status": by_status,
+        }
+
     def stats(self) -> dict:
         """Return a summary of node statuses and edge counts."""
         nodes = self.get_all_nodes()
