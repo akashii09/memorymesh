@@ -296,7 +296,7 @@ class LLMAdapter:
         try:
             resp = requests.post(
                 url,
-                params={"key": self.settings.gemini_api_key},
+                headers={"x-goog-api-key": self.settings.gemini_api_key},
                 json=payload,
                 timeout=12,
             )

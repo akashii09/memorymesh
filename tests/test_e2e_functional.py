@@ -1949,3 +1949,101 @@ def test_stage4_responsive_table_wrappers_prevent_page_overflow(tmp_path: Path):
     assert "minmax(min(420px, 100%), 1fr)" in css
     assert "minmax(min(380px, 100%), 1fr)" in css
     assert "min-width: 0;" in css
+
+
+def test_stage4_guided_demo_and_retrieval_defaults_match_gateway_service(tmp_path: Path):
+    """Verify Guided Demo seeded entity matches Smart Retrieval default & Gateway presets."""
+    db_file = tmp_path / "stage4_guided_demo_defaults.db"
+    client = TestClient(create_app(db_path=str(db_file), llm_mode="local"))
+    html = client.get("/").text
+
+    # Default #qText and Gateway / Time-Travel presets must query Gateway Service (matching runGuidedDemo)
+    assert '<input id="qText" value="What Python version does Gateway Service use?" />' in html
+    assert "Gateway Service uses Python 3.10." in html
+    assert "Gateway Service migrated to Python 3.12." in html
+    preset_start = html.index("function applyQueryPreset(presetKey)")
+    preset_end = html.index("function switchView(")
+    preset_block = html[preset_start:preset_end]
+    assert 'qText.value = "What Python version does Gateway Service use?"' in preset_block
+    assert "Payment Gateway" not in preset_block
+
+    # Seed exact 5 claims created by runGuidedDemo()
+    base = client.post(
+        "/ingest",
+        json={
+            "content": "Gateway Service uses Python 3.10.",
+            "source_id": "ops_wiki",
+            "source_type": "documentation",
+            "allowed_roles": ["all"],
+            "caller_role": "admin",
+        },
+    )
+    assert base.status_code == 200
+    base_id = base.json()["primary_node"]["id"]
+
+    assert client.post(
+        "/ingest",
+        json={
+            "content": "Auth Sidecar's base runtime is python:3.10-slim.",
+            "source_id": "build_svc",
+            "source_type": "verified_system",
+            "verified": True,
+            "allowed_roles": ["all"],
+            "depends_on_ids": [base_id],
+            "caller_role": "admin",
+        },
+    ).status_code == 200
+
+    assert client.post(
+        "/ingest",
+        json={
+            "content": "Gateway Service migrated to Python 3.12.",
+            "source_id": "ci_webhook",
+            "source_type": "verified_system",
+            "verified": True,
+            "allowed_roles": ["all"],
+            "caller_role": "admin",
+        },
+    ).status_code == 200
+
+    assert client.post(
+        "/ingest",
+        json={
+            "content": "Account 9901's freeze status is HOLD_FRAUD.",
+            "source_id": "auditor_alpha",
+            "source_type": "authenticated_user",
+            "allowed_roles": ["compliance_auditor"],
+            "caller_role": "admin",
+        },
+    ).status_code == 200
+
+    assert client.post(
+        "/ingest",
+        json={
+            "content": "Account 9901's freeze status is CLEAR_NORMAL.",
+            "source_id": "auditor_beta",
+            "source_type": "authenticated_user",
+            "allowed_roles": ["compliance_auditor"],
+            "caller_role": "admin",
+        },
+    ).status_code == 200
+
+    # Querying the aligned default question returns ONLY gateway_service = 3.12
+    q_gw = client.post(
+        "/query",
+        json={"question": "What Python version does Gateway Service use?", "caller_role": "all", "k": 5},
+    )
+    assert q_gw.status_code == 200
+    gw_body = q_gw.json()
+    assert [(m["node"]["entity"], m["node"]["value"]) for m in gw_body["selected_memories"]] == [
+        ("gateway_service", "3.12")
+    ]
+    assert "3.12" in gw_body["answer"]
+
+    # Auth Sidecar NEEDS_REVIEW warning and Account 9901 conflict remain preserved
+    q_sidecar = client.post(
+        "/query",
+        json={"question": "What is Auth Sidecar's base runtime?", "caller_role": "all", "k": 5},
+    ).json()
+    assert any("NEEDS_REVIEW" in w for w in q_sidecar["warnings"])
+    assert client.get("/conflicts", params={"caller_role": "compliance_auditor"}).json()["count"] == 1

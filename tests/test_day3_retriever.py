@@ -538,3 +538,73 @@ def test_ambiguous_partial_entity_query_flags_needs_review_and_qualifies(env):
     assert {"payment_gateway", "gateway_service"}.issubset(entities)
     assert any("NEEDS_REVIEW" in w and "Entity Ambiguity" in w for w in res.warnings)
     assert "NEEDS_REVIEW" in res.answer
+
+
+def test_gemini_call_sends_api_key_in_header_not_url(monkeypatch):
+    """Gemini REST requests must pass the API key via x-goog-api-key header, never in URL/params."""
+    import memorymesh.llm_adapter as llm_mod
+
+    captured: dict[str, object] = {}
+
+    class _DummyResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": (
+                                        '{"entity":"gateway_service","attribute":"python_version",'
+                                        '"value":"3.12","context_scope":{"env":"prod"}}'
+                                    )
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+
+    def fake_post(url: str, **kwargs):
+        captured["url"] = url
+        captured["kwargs"] = kwargs
+        return _DummyResponse()
+
+    monkeypatch.setattr(llm_mod.requests, "post", fake_post)
+    adapter = LLMAdapter(
+        Settings(
+            memorymesh_llm_mode="gemini",
+            gemini_api_key="dummy-test-key",
+            gemini_model="gemini-2.5-flash",
+        )
+    )
+    claim = adapter.extract_claim("Gateway Service migrated to Python 3.12 in prod.")
+
+    assert claim == {
+        "entity": "gateway_service",
+        "attribute": "python_version",
+        "value": "3.12",
+        "context_scope": {"env": "prod"},
+    }
+    assert (
+        captured["url"]
+        == "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    )
+    req_kwargs = captured["kwargs"]
+    assert isinstance(req_kwargs, dict)
+    assert "dummy-test-key" not in str(captured["url"])
+    assert "key" not in (req_kwargs.get("params") or {})
+    assert req_kwargs.get("headers") == {"x-goog-api-key": "dummy-test-key"}
+    assert req_kwargs.get("timeout") == 12
+
+    # Fallback on Gemini transport error still succeeds locally
+    def failing_post(url: str, **kwargs):
+        raise RuntimeError("network error")
+
+    monkeypatch.setattr(llm_mod.requests, "post", failing_post)
+    fallback = adapter.extract_claim("Gateway Service uses Python 3.10.")
+    assert fallback["entity"] == "gateway_service"
+    assert fallback["value"] == "3.10"

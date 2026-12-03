@@ -965,7 +965,7 @@
             <button type="button" class="preset-btn" onclick="applyQueryPreset('timetravel')">Time-Travel Snapshot</button>
           </div>
           <label for="qText">Question</label>
-          <input id="qText" value="What Python version does Payment Gateway use?" />
+          <input id="qText" value="What Python version does Gateway Service use?" />
           <div class="row">
             <div>
               <label for="qScope">Context Filter (JSON optional)</label>
@@ -1487,7 +1487,7 @@
         if (qAutoParseNl) qAutoParseNl.checked = false;
         if (qRefTime) qRefTime.value = "";
       } else if (presetKey === "gateway") {
-        if (qText) qText.value = "What Python version does Payment Gateway use?";
+        if (qText) qText.value = "What Python version does Gateway Service use?";
         if (qScope) qScope.value = "";
         if (qAsOf) qAsOf.value = "";
         if (qAutoParseNl) qAutoParseNl.checked = false;
@@ -1499,7 +1499,7 @@
         if (qAutoParseNl) qAutoParseNl.checked = false;
         if (qRefTime) qRefTime.value = "";
       } else if (presetKey === "timetravel") {
-        if (qText) qText.value = "What Python version does Payment Gateway use?";
+        if (qText) qText.value = "What Python version does Gateway Service use?";
         if (qScope) qScope.value = "";
         if (qAsOf) qAsOf.value = new Date().toISOString();
         if (qAutoParseNl) qAutoParseNl.checked = false;

@@ -223,7 +223,7 @@ Measured directly from [benchmark_report.json](file:///Users/akashiverma/.gemini
 | **RBAC Answer / Selected Leakage** | **0.0% / 0.0%** | 100.0% / 100.0% | 0.0% / 0.0% |
 | **RBAC Excluded / Warnings / Graph / Audit Leakage** | **0.0% / 0.0% / 0.0% / 0.0%** | `NOT_SUPPORTED` | `NOT_SUPPORTED` |
 | **RBAC Positive Control Retrieval** | **100.0%** | 32.0% | 32.0% |
-| **Query Latency Mean / P50 / P95 (ms)** | 0.088 / 0.087 / 0.118 | 0.024 / 0.022 / 0.033 | 0.018 / 0.019 / 0.030 |
+| **Query Latency Mean / P50 / P95 (ms)** | 0.130 / 0.138 / 0.210 | 0.023 / 0.021 / 0.031 | 0.018 / 0.020 / 0.030 |
 
 ### Offline Raw-NL Track (`86` Evaluated, `14` `NOT_SUPPORTED`)
 
@@ -236,11 +236,11 @@ Measured directly from [benchmark_report.json](file:///Users/akashiverma/.gemini
 | **Historical Stale Scenario Rate** *(lower better)* | **0.0%** | 88.9% | 72.2% |
 | **Public Retrieval Duplicate Rate** *(lower better)* | **0.0%** | 100.0% | 100.0% |
 | **RBAC Answer / Selected Leakage** | **0.0% / 0.0%** | 100.0% / 100.0% | 0.0% / 0.0% |
-| **Query Latency Mean / P50 / P95 (ms)** | 0.085 / 0.085 / 0.122 | 0.022 / 0.021 / 0.034 | 0.018 / 0.021 / 0.031 |
+| **Query Latency Mean / P50 / P95 (ms)** | 0.090 / 0.089 / 0.133 | 0.023 / 0.021 / 0.035 | 0.017 / 0.019 / 0.029 |
 
 * **Why Naive RAG Raw Recall@k is high (`70%` / `93%`) while Clean Accuracy@k is low (`13%` / `36%`):** The TF-IDF baselines match keywords (`87` failures for Standard Naive RAG; `64` failures for Metadata-RBAC Naive RAG), but never close superseded facts, filter `as_of`, isolate `context_scope`, or quarantine `CONTESTED`/`REJECTED` claims.
 * **Why Metadata-RBAC Naive RAG scores `36%`:** `23` of its `36` passing structured scenarios come strictly from empty RBAC abstentions (`23/30` abstention accuracy when unauthorized chunks are filtered out). Across the remaining `77` non-abstention scenarios it passes `13/77` (`16.9%`; `13/70` = `18.6%` on answerable queries). Likewise, its `84.6%` overall duplicate rate occurs only because unauthorized empty RBAC duplicate queries (`DUP-13`/`14`/`15`) remain in the denominator; on public duplicate scenarios (`Public Retrieval Duplicate Rate`), it retrieves `100.0%` duplicates.
-* **Latency Trade-off:** MemoryMesh executes in ~`0.09 ms` median per query (~`4–5x` slower than flat in-memory TF-IDF at ~`0.02 ms`, due to SQLite/RBAC/temporal/graph checks), remaining sub-millisecond at 100-scenario scale.
+* **Latency Trade-off:** MemoryMesh executes in `0.138 ms` median (`structured`) / `0.089 ms` median (`raw_nl`) per query (~`4–7x` slower than flat in-memory TF-IDF at ~`0.02 ms`, due to SQLite/RBAC/temporal/graph checks), remaining sub-millisecond at 100-scenario scale.
 
 ---
 
@@ -267,7 +267,7 @@ cp .env.example .env
 
 ## 15. Exact Run Commands
 
-* **Run the full test suite (`190` tests):**
+* **Run the full test suite (`209 passed, 0 failed`):**
   ```bash
   pytest
   ```
@@ -377,6 +377,7 @@ Start the server (`MEMORYMESH_LLM_MODE=local uvicorn api.app:app --host 127.0.0.
 * **Lexical/Structural Retrieval (No Vector Embeddings):** MemoryMesh retrieval uses normalized keyword overlap plus `entity`/`attribute` structural bonuses, context, confidence, and recency weights—not dense vector embeddings or semantic similarity search. Single-character possessive tokenization (`'s` → `s`) can match unintended queries if possessive wording appears in unrelated nodes.
 * **Offline Local Extractor Scope (`14` `NOT_SUPPORTED` Raw-NL Scenarios):** `_extract_locally()` handles standard `"<Entity> uses Python <v>"`, `"<Entity>'s <attr> is/changed to <val>"`, and `"<Entity> is/uses/has/migrated to/requires <val>"` patterns with `prod`/`staging`/`dev` env tags. It does not parse multi-clause prose, unpossessive attributes, non-`env` scopes (`region`, `channel`, `tier`), and has a known substring quirk where `"Prod"` in an entity name (e.g., `"Prod Vault"`) injects `context_scope={"env": "prod"}`.
 * **Exact ACL Matching:** `allowed_roles` checks exact membership (plus `"all"` and `"admin"`) without hierarchical role inheritance.
+* **Demo Identity & Authentication Limitation:** The current RBAC demo accepts `caller_role` and `reviewer_id` values supplied by the client. These values demonstrate role-based access enforcement but are not authenticated identities. Production deployment must integrate trusted identity verification through JWT/OIDC or an equivalent authentication layer.
 * **Single-Node SQLite Persistence:** Designed for single-process local/demo workloads (`threading.Lock` synchronization in FastAPI), not distributed multi-writer deployments.
 
 ### Planned Future Improvements (Not Yet Implemented)
@@ -412,13 +413,15 @@ memorymesh/
 │   │   └── benchmark_report.md        # Human-readable benchmark comparison tables
 │   ├── runner.py                      # Isolated-DB benchmark runner & CLI
 │   ├── scenarios_100.json             # Frozen 100-scenario dataset snapshot
-│   └── schema.py                      # Independent Pydantic v2 benchmark schemas
+│   ├── schema.py                      # Independent Pydantic v2 benchmark schemas
+│   └── temporal_context_eval.py       # NL temporal reasoning & context-switching evaluation suite
 ├── memorymesh/
 │   ├── __init__.py                    # Core package exports
 │   ├── config.py                      # Environment/settings loader
 │   ├── engine.py                      # Conflict resolution, corroboration & BFS cascades
 │   ├── llm_adapter.py                 # Local deterministic extractor + optional Gemini/OpenAI
 │   ├── models.py                      # Core node, edge, provenance & result schemas
+│   ├── nl_parser.py                   # Deterministic NL temporal & context-scope parser
 │   ├── retriever.py                   # 5-gate explainable retriever
 │   └── store.py                       # SQLite graph, temporal & RBAC store
 └── tests/
@@ -426,13 +429,25 @@ memorymesh/
     ├── test_b1_contested_merge.py     # Contested & merge edge-case tests
     ├── test_benchmark_dataset.py      # Dataset validation, fairness & Raw-NL audit tests
     ├── test_benchmark_runner.py       # Runner, metric & report serialization tests
+    ├── test_confidence_calibration.py # Provenance diagnostic & calibration guard tests
+    ├── test_conflict_metrics.py       # Conflict precision/recall/F1 & category metric tests
+    ├── test_conflict_workflow.py      # Conflict listing, RBAC & guided conflict demo tests
     ├── test_day1_store.py             # SQLite store, temporal & RBAC tests
     ├── test_day2_engine.py            # Ingestion & dependency cascade tests
     ├── test_day3_resolution.py        # Contested resolution & reviewer RBAC tests
-    ├── test_day3_retriever.py         # 5-gate retrieval & warning tests
+    ├── test_day3_retriever.py         # 5-gate retrieval, entity-aware & warning tests
+    ├── test_e2e_functional.py         # End-to-end functional, RBAC, boundary & UI regression suite
     ├── test_modify.py                 # Safe memory modification & refinement tests
     ├── test_naive_rag.py              # Baseline isolation & TF-IDF tests
+    ├── test_priority1_conflict_validation.py  # Conflict, timeline, duplicate & RBAC regression tests
+    ├── test_priority2_benchmark_validation.py # Benchmark reproducibility & zero-hardcoding tests
+    ├── test_priority3_dashboard.py    # Dashboard UI polish & view rendering tests
     ├── test_rbac_d1_b3.py             # Role preservation & RBAC tests
     ├── test_rbac_graph_audit_d2.py    # Graph & audit RBAC redaction tests
-    └── test_transactions.py           # Atomic SQLite transaction rollback tests
+    ├── test_rbac_write_resolve.py     # Write & resolve RBAC enforcement tests
+    ├── test_stats_health.py           # Dynamic Memory Health (/stats) & verify tests
+    ├── test_temporal_context_sprint3.py # NL temporal & multi-context switching tests
+    ├── test_transactions.py           # Atomic SQLite transaction rollback tests
+    ├── test_ui_shell.py               # Unified six-view UI shell & preset regression tests
+    └── test_visual_graph.py           # Interactive SVG graph, filters & RBAC API tests
 ```
