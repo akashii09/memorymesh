@@ -266,6 +266,10 @@ class LLMAdapter:
         prompt = (
             "You are MemoryMesh, a conflict-aware AI memory assistant.\n"
             "Answer the user question using ONLY the RETRIEVED MEMORIES below.\n"
+            "NEVER attribute a fact from one entity (e.g., gateway_service or inventory_service) "
+            "to a different entity asked about (e.g., payment_gateway).\n"
+            "If RETRIEVED MEMORIES span multiple distinct entities, clearly identify which entity "
+            "each value belongs to and qualify ambiguous entity matches as needing review rather than asserting an unsupported value.\n"
             "If any memory is marked [NEEDS_REVIEW - NOT VERIFIED], you MUST attach its review warning "
             "and MUST NEVER present it as a verified fact.\n"
             "If any memory is marked [HISTORICAL ...], clearly state its historical validity window "

@@ -24,7 +24,7 @@ def test_stage1_e2e_full_lifecycle_supersede_cascade_verify_timetravel_and_stats
 ):
     """Verify full lifecycle: /health -> /ingest -> SUPERSEDE + cascade -> /stats & /graph -> /query & time-travel -> /verify -> /audit."""
     db_file = tmp_path / "stage1_lifecycle.db"
-    client = TestClient(create_app(db_path=str(db_file)))
+    client = TestClient(create_app(db_path=str(db_file), llm_mode="local"))
 
     # 1. Health, empty stats, and read-only benchmark report check
     health = client.get("/health")
@@ -151,13 +151,11 @@ def test_stage1_e2e_full_lifecycle_supersede_cascade_verify_timetravel_and_stats
         json={"question": "What Python version does Gateway Service use?", "caller_role": "all"},
     ).json()
     selected_curr_ids = [m["node"]["id"] for m in q_curr["selected_memories"]]
-    assert selected_curr_ids[0] == gw_new_id
+    assert selected_curr_ids == [gw_new_id]
     assert q_curr["selected_memories"][0]["node"]["value"] == "3.12"
     assert gw_old_id not in selected_curr_ids
-    # Observed retrieval limitation preserved for traceability:
-    # Auth Sidecar shares lexical token "python" ("python:3.10-slim") so k=5 lexical matching
-    # also surfaces it below rank 1 despite targeting a different entity.
-    assert sidecar_id in selected_curr_ids[1:]
+    # Entity-aware retrieval excludes unrelated Auth Sidecar on an exact Gateway Service query
+    assert sidecar_id not in selected_curr_ids
     assert any(
         e["node_id"] == gw_old_id and e["reason"] == "historical_outdated"
         for e in q_curr["excluded_memories"]
@@ -172,12 +170,10 @@ def test_stage1_e2e_full_lifecycle_supersede_cascade_verify_timetravel_and_stats
         },
     ).json()
     selected_hist_ids = [m["node"]["id"] for m in q_hist["selected_memories"]]
-    assert selected_hist_ids[0] == gw_old_id
+    assert selected_hist_ids == [gw_old_id]
     assert q_hist["selected_memories"][0]["node"]["value"] == "3.10"
     assert gw_new_id not in selected_hist_ids
-    # Same lexical retrieval limitation at t_hist: Auth Sidecar was already valid at t_hist
-    # and matches token "python" below rank 1.
-    assert sidecar_id in selected_hist_ids[1:]
+    assert sidecar_id not in selected_hist_ids
     assert any(
         e["node_id"] == gw_new_id and e["reason"] == "not_yet_valid"
         for e in q_hist["excluded_memories"]

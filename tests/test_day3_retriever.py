@@ -427,3 +427,114 @@ def test_synthesis_failure_falls_back_gracefully_preserving_trace(env, monkeypat
     assert any("Synthesis Fallback" in w for w in res.warnings)
     assert "Offline retrieval summary" in res.answer
     assert "NEEDS_REVIEW - NOT VERIFIED" in res.answer
+
+
+def _seed_gateway_and_inventory_entities(engine: MemoryEngine) -> None:
+    """Seed Payment Gateway (3.10), Gateway Service (3.12), Inventory Service (3.12), and Auth Sidecar."""
+    engine.ingest(
+        content="Payment Gateway uses Python 3.10.",
+        entity="payment_gateway",
+        attribute="python_version",
+        value="3.10",
+        provenance=SourceProvenance(source_id="ops_wiki", source_type=SourceAuthority.DOCUMENTATION),
+    )
+    gw_old = engine.ingest(
+        content="Gateway Service uses Python 3.10.",
+        entity="gateway_service",
+        attribute="python_version",
+        value="3.10",
+        provenance=SourceProvenance(source_id="ops_wiki", source_type=SourceAuthority.DOCUMENTATION),
+    ).primary_node
+    engine.ingest(
+        content="Auth Sidecar's base runtime is python:3.10-slim.",
+        entity="auth_sidecar",
+        attribute="base_runtime",
+        value="python:3.10-slim",
+        depends_on_ids=[gw_old.id],
+        provenance=SourceProvenance(source_id="build_svc", source_type=SourceAuthority.VERIFIED_SYSTEM, verified=True),
+    )
+    engine.ingest(
+        content="Gateway Service migrated to Python 3.12.",
+        entity="gateway_service",
+        attribute="python_version",
+        value="3.12",
+        provenance=SourceProvenance(source_id="ci_webhook", source_type=SourceAuthority.VERIFIED_SYSTEM, verified=True),
+    )
+    inv_old = engine.ingest(
+        content="Inventory Service uses Python 3.10.",
+        entity="inventory_service",
+        attribute="python_version",
+        value="3.10",
+        provenance=SourceProvenance(source_id="ops_wiki", source_type=SourceAuthority.DOCUMENTATION),
+    ).primary_node
+    assert inv_old.status == MemoryStatus.ACTIVE
+    engine.ingest(
+        content="Inventory Service migrated to Python 3.12.",
+        entity="inventory_service",
+        attribute="python_version",
+        value="3.12",
+        provenance=SourceProvenance(source_id="ci_webhook", source_type=SourceAuthority.VERIFIED_SYSTEM, verified=True),
+    )
+
+
+def test_exact_entity_payment_gateway_excludes_gateway_and_inventory_services(env):
+    """Payment Gateway query must return ONLY payment_gateway 3.10, excluding 3.12 sibling services."""
+    _, engine, retriever = env
+    _seed_gateway_and_inventory_entities(engine)
+
+    res = retriever.retrieve("What Python version does Payment Gateway use?")
+    assert [(m.node.entity, m.node.value) for m in res.selected_memories] == [
+        ("payment_gateway", "3.10")
+    ]
+    assert "3.10" in res.answer
+    assert "3.12" not in res.answer
+    assert res.warnings == []
+    excluded_ids_and_reasons = {e.reason for e in res.excluded_memories}
+    assert ExclusionReason.LOW_RELEVANCE in excluded_ids_and_reasons
+
+
+def test_exact_entity_gateway_service_returns_only_gateway_service_312(env):
+    """Gateway Service query must return ONLY gateway_service Python 3.12."""
+    _, engine, retriever = env
+    _seed_gateway_and_inventory_entities(engine)
+
+    res = retriever.retrieve("What Python version does Gateway Service use?")
+    assert [(m.node.entity, m.node.value) for m in res.selected_memories] == [
+        ("gateway_service", "3.12")
+    ]
+    assert "3.12" in res.answer
+    assert "3.10" not in res.answer
+
+
+def test_exact_entity_inventory_service_returns_only_inventory_service_312(env):
+    """Inventory Service query must return ONLY inventory_service Python 3.12."""
+    _, engine, retriever = env
+    _seed_gateway_and_inventory_entities(engine)
+
+    res = retriever.retrieve("What Python version does Inventory Service use?")
+    assert [(m.node.entity, m.node.value) for m in res.selected_memories] == [
+        ("inventory_service", "3.12")
+    ]
+    assert "3.12" in res.answer
+
+
+def test_broad_python_version_query_preserves_multi_entity_retrieval(env):
+    """Broad multi-entity queries without a single exact entity name retrieve all relevant services."""
+    _, engine, retriever = env
+    _seed_gateway_and_inventory_entities(engine)
+
+    res = retriever.retrieve("Which services use Python?", k=5)
+    entities = {m.node.entity for m in res.selected_memories}
+    assert {"payment_gateway", "gateway_service", "inventory_service"}.issubset(entities)
+
+
+def test_ambiguous_partial_entity_query_flags_needs_review_and_qualifies(env):
+    """Ambiguous query ('Gateway') matching payment_gateway (3.10) & gateway_service (3.12) emits NEEDS_REVIEW."""
+    _, engine, retriever = env
+    _seed_gateway_and_inventory_entities(engine)
+
+    res = retriever.retrieve("What Python version does Gateway use?", k=5)
+    entities = {m.node.entity for m in res.selected_memories}
+    assert {"payment_gateway", "gateway_service"}.issubset(entities)
+    assert any("NEEDS_REVIEW" in w and "Entity Ambiguity" in w for w in res.warnings)
+    assert "NEEDS_REVIEW" in res.answer

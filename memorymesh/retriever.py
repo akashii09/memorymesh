@@ -133,6 +133,67 @@ class MemoryRetriever:
         raw_tokens = re.findall(r"[a-z0-9]+", text.lower().replace("_", " "))
         return {t for t in raw_tokens if t and t not in _STOP_WORDS}
 
+    @staticmethod
+    def _normalize_phrase(text: str) -> str:
+        """Normalize text to space-separated lowercase alphanumeric tokens for phrase matching."""
+        return " ".join(re.findall(r"[a-z0-9]+", text.lower().replace("_", " ")))
+
+    @classmethod
+    def _matches_exact_entity(cls, question_norm: str, node: MemoryNode) -> bool:
+        """Return True if the normalized node.entity appears as an exact phrase in question_norm."""
+        entity_phrase = cls._normalize_phrase(node.entity)
+        if not entity_phrase:
+            return False
+        return bool(
+            re.search(rf"(?<![a-z0-9]){re.escape(entity_phrase)}(?![a-z0-9])", question_norm)
+        )
+
+    @classmethod
+    def _detect_ambiguous_entities(
+        cls,
+        question: str,
+        query_tokens: set[str],
+        selected: list[ScoredMemory],
+    ) -> Optional[str]:
+        """
+        Detect when a singular/specific query without an exact entity phrase match hits
+        multiple distinct entities via shared partial entity tokens with differing values.
+        Preserves legitimate broad multi-entity queries (e.g., 'which services use Python?').
+        """
+        if len({s.node.entity.lower() for s in selected}) < 2:
+            return None
+        if re.search(r"\b(all|every|which|list|across|compare|multiple|both|services|servers)\b", question.lower()):
+            return None
+
+        # Check whether a single non-trivial entity token in the query matched >= 2 distinct entities
+        token_to_entities: dict[str, set[str]] = {}
+        attr_to_values: dict[str, set[str]] = {}
+        for s in selected:
+            ent = s.node.entity.lower()
+            for tok in query_tokens & cls._tokenize(s.node.entity):
+                token_to_entities.setdefault(tok, set()).add(ent)
+            attr_to_values.setdefault(s.node.attribute.lower(), set()).add(
+                s.node.value.strip().lower()
+            )
+
+        shared_entities = {
+            ent
+            for ents in token_to_entities.values()
+            if len(ents) >= 2
+            for ent in ents
+        }
+        conflicting_attrs = [
+            attr for attr, vals in attr_to_values.items() if len(vals) > 1
+        ]
+        if len(shared_entities) >= 2 and conflicting_attrs:
+            ents_fmt = ", ".join(sorted(shared_entities))
+            attrs_fmt = ", ".join(sorted(conflicting_attrs))
+            return (
+                f"NEEDS_REVIEW (Entity Ambiguity): Query partially matched multiple distinct "
+                f"entities ({ents_fmt}) with differing '{attrs_fmt}' values; specify the exact entity."
+            )
+        return None
+
     @classmethod
     def _text_relevance(cls, query_tokens: set[str], node: MemoryNode) -> float:
         """
@@ -473,6 +534,30 @@ class MemoryRetriever:
                 )
             )
 
+        # Entity-aware prioritization: when the query names specific entity phrase(s),
+        # exclude memories belonging to unrelated entities that only share generic keywords.
+        question_norm = self._normalize_phrase(question)
+        exact_entity_candidates = [
+            s for s in scored_candidates if self._matches_exact_entity(question_norm, s.node)
+        ]
+        if exact_entity_candidates:
+            exact_ids = {s.node.id for s in exact_entity_candidates}
+            for s in scored_candidates:
+                if s.node.id not in exact_ids:
+                    excluded.append(
+                        ExcludedMemory(
+                            node_id=s.node.id,
+                            summary=s.node.content,
+                            status=s.node.status.value,
+                            reason=ExclusionReason.LOW_RELEVANCE,
+                            detail=(
+                                f"Entity '{s.node.entity}' does not match the specific entity "
+                                "requested in the query."
+                            ),
+                        )
+                    )
+            scored_candidates = exact_entity_candidates
+
         # Rank descending by final_score, breaking ties by confidence then updated_at
         scored_candidates.sort(
             key=lambda s: (s.final_score, s.node.confidence, s.node.updated_at),
@@ -491,6 +576,12 @@ class MemoryRetriever:
             if item.warning:
                 warnings.append(item.warning)
                 review_warnings.append(item.warning)
+
+        if not exact_entity_candidates and selected:
+            ambiguity_warning = self._detect_ambiguous_entities(question, query_tokens, selected)
+            if ambiguity_warning:
+                warnings.append(ambiguity_warning)
+                review_warnings.append(ambiguity_warning)
 
         historical_notices: list[str] = []
         if historical_mode and scored_candidates:

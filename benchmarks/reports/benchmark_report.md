@@ -1,6 +1,6 @@
 # MemoryMesh Task D Benchmark Report
 
-- **Generated (UTC):** `2026-12-02T18:00:07.330479+00:00`
+- **Generated (UTC):** `2026-12-03T12:17:47.871267+00:00`
 - **Dataset Version:** `1.0.0` (100 scenarios, 25 RBAC)
 
 ## Algorithm & Evaluation Transparency
@@ -42,7 +42,7 @@
 | RBAC Audit Leakage | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | RBAC Positive Control Retrieval | 100.0% | 32.0% | 32.0% |
 | Predictive Calibration (Brier / ECE) | NOT_SUPPORTED | NOT_SUPPORTED | NOT_SUPPORTED |
-| Latency Mean / P50 / P95 (ms) | 0.088 / 0.087 / 0.118 | 0.024 / 0.022 / 0.033 | 0.018 / 0.019 / 0.030 |
+| Latency Mean / P50 / P95 (ms) | 0.130 / 0.138 / 0.210 | 0.023 / 0.021 / 0.031 | 0.018 / 0.020 / 0.030 |
 
 ### Per-Category Accuracy@k (`structured`)
 
@@ -136,7 +136,7 @@ _Note (`predictive_calibration_supported=false`, Brier=NOT_SUPPORTED, ECE=NOT_SU
 | RBAC Audit Leakage | 0.0% | NOT_SUPPORTED | NOT_SUPPORTED |
 | RBAC Positive Control Retrieval | 100.0% | 33.3% | 33.3% |
 | Predictive Calibration (Brier / ECE) | NOT_SUPPORTED | NOT_SUPPORTED | NOT_SUPPORTED |
-| Latency Mean / P50 / P95 (ms) | 0.085 / 0.085 / 0.122 | 0.022 / 0.021 / 0.034 | 0.018 / 0.021 / 0.031 |
+| Latency Mean / P50 / P95 (ms) | 0.090 / 0.089 / 0.133 | 0.023 / 0.021 / 0.035 | 0.017 / 0.019 / 0.029 |
 
 ### Per-Category Accuracy@k (`raw_nl`)
 
