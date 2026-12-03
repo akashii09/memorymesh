@@ -58,6 +58,7 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 16px;
+      min-width: 0;
     }
     .card h2 {
       margin: 0 0 12px 0;
@@ -65,6 +66,8 @@
       border-bottom: 1px solid var(--border);
       padding-bottom: 8px;
       display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
       justify-content: space-between;
       align-items: center;
     }
@@ -158,7 +161,28 @@
       vertical-align: top;
     }
     th { color: var(--muted); font-weight: 600; }
-    .scroll { max-height: 310px; overflow-y: auto; }
+    .scroll { max-height: 310px; overflow-y: auto; overflow-x: auto; max-width: 100%; }
+    .table-scroll {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 6px;
+    }
+    .table-scroll table {
+      width: 100%;
+      margin-top: 0;
+    }
+    #rbacMatrixWrap table {
+      min-width: 680px;
+    }
+    #benchTableWrap table {
+      min-width: 440px;
+    }
+    #benchProvenanceWrap table {
+      min-width: 440px;
+    }
     .bar-group { margin: 10px 0; }
     .bar-label { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
     .bar-track { background: var(--panel-alt); border-radius: 4px; height: 14px; overflow: hidden; border: 1px solid var(--border); }
@@ -455,11 +479,13 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+      min-width: 0;
     }
     .view-stack-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
       gap: 16px;
+      min-width: 0;
     }
     .hero-banner {
       background: linear-gradient(135deg, rgba(14,165,233,0.14), rgba(168,85,247,0.10));
@@ -674,22 +700,35 @@
     }
     .transparency-box ul { margin: 6px 0 0 18px; padding: 0; }
     .transparency-box li { margin-bottom: 3px; }
+    .bench-compare-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 14px;
+      align-items: start;
+      min-width: 0;
+    }
+    .bench-compare-row > * { min-width: 0; }
     .bench-subgrid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
       gap: 14px;
       margin-top: 14px;
+      min-width: 0;
     }
+    .bench-subgrid > * { min-width: 0; }
     .tab-active {
       background: var(--accent) !important;
       color: #082f49 !important;
     }
+    @media (max-width: 1120px) {
+      .bench-compare-row { grid-template-columns: minmax(0, 1fr); }
+    }
     @media (max-width: 960px) {
-      .app-shell { grid-template-columns: 1fr; }
+      .app-shell { grid-template-columns: minmax(0, 1fr); }
       .sidebar { position: static; flex-direction: row; flex-wrap: wrap; }
       .sidebar-section-label { width: 100%; }
       .nav-item { width: auto; flex: 1 1 150px; }
-      .view-stack-grid, .bench-subgrid { grid-template-columns: 1fr; }
+      .view-stack-grid, .bench-subgrid { grid-template-columns: minmax(0, 1fr); }
     }
   </style>
 </head>
@@ -1008,7 +1047,7 @@
           <section class="card">
             <h2>Role-Based Access Control Matrix</h2>
             <div class="small" style="margin-bottom:10px;">Live policy enforced by <code>MemoryEngine</code> on every read, write, graph, stats, and conflict resolution endpoint. Switch roles using the top bar to observe live filtering.</div>
-            <div id="rbacMatrixWrap" class="scroll"></div>
+            <div id="rbacMatrixWrap" class="scroll table-scroll"></div>
           </section>
 
           <section class="card">
@@ -1066,15 +1105,15 @@
           <div id="benchTransparency" class="transparency-box" style="display:none;"></div>
           <div id="benchFailureNotes" class="transparency-box" style="display:none;"></div>
           <div id="benchChartLegend" class="chart-legend"></div>
-          <div class="row" style="margin-top:8px;">
+          <div class="row bench-compare-row" style="margin-top:8px;">
             <div id="benchCharts"></div>
-            <div id="benchTableWrap" class="scroll" style="max-height:460px;"></div>
+            <div id="benchTableWrap" class="scroll table-scroll" style="max-height:460px;"></div>
           </div>
           <div class="bench-subgrid">
             <div id="benchCategoryWrap" class="scroll"></div>
             <div id="benchOutcomeWrap" class="scroll"></div>
           </div>
-          <div id="benchProvenanceWrap" style="margin-top:14px;"></div>
+          <div id="benchProvenanceWrap" class="table-scroll" style="margin-top:14px;"></div>
           <div id="benchUnsupportedWrap" style="margin-top:14px;"></div>
         </section>
       </section>
@@ -2709,31 +2748,38 @@
           cache: "no-store",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            query: "What is Account 9901's freeze status?",
+            question: "What is Account 9901's freeze status?",
             caller_role: currentRole(),
-            top_k: 5,
+            k: 5,
           }),
         });
         const data = await parseApiResponse(res);
         const sel = data.selected_memories || [];
         const exc = data.excluded_memories || [];
-        const rbacBlocked = exc.filter(e => e.reason === "rbac_denied").length;
+        const restrictedRetrieved = sel.filter(
+          m => m.node && Array.isArray(m.node.allowed_roles) && !m.node.allowed_roles.includes("all")
+        ).length;
+        const rbacBlocked = exc.filter(e => e.reason === "access_denied").length;
         if (out) {
           out.style.display = "block";
           out.classList.remove("status-err");
           out.textContent =
             `Probe: Restricted Query ("Account 9901 freeze status") as ${currentRole()}\n` +
-            `Selected: ${sel.length} | Excluded total: ${exc.length} (rbac_denied: ${rbacBlocked})\n` +
+            `Selected: ${sel.length} (restricted retrieved: ${restrictedRetrieved}) | Excluded total: ${exc.length} (access_denied: ${rbacBlocked})\n` +
             `Answer summary: ${data.answer || "No answer returned."}`;
         }
-        setStatus("rbacProbeStatus", "ok", `Read probe complete (${sel.length} selected, ${rbacBlocked} rbac_denied).`);
+        setStatus(
+          "rbacProbeStatus",
+          "ok",
+          `Read probe complete (${sel.length} selected, ${restrictedRetrieved} restricted retrieved, ${rbacBlocked} access_denied).`
+        );
       } catch (err) {
         const msg = err && err.message ? err.message : String(err);
-        setStatus("rbacProbeStatus", "err", `Read probe failed: ${msg}`);
+        setStatus("rbacProbeStatus", "err", `Read probe failed (unexpected API error; 0 access_denied counted): ${msg}`);
         if (out) {
           out.style.display = "block";
           out.classList.add("status-err");
-          out.textContent = `Error: ${msg}`;
+          out.textContent = `Read probe failed (unexpected API error; not counted as RBAC block): ${msg}`;
         }
       }
     }
