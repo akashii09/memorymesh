@@ -15,7 +15,7 @@ from __future__ import annotations
 import calendar
 from datetime import datetime, timedelta, timezone
 import re
-from typing import Literal, Optional
+from typing import Literal, Optional, Sequence
 
 from pydantic import BaseModel, Field
 
@@ -105,6 +105,14 @@ class NLClaimExtraction(BaseModel):
     attribute: str
     value: str
     context_scope: dict[str, str] = Field(default_factory=dict)
+    old_value: Optional[str] = None
+    new_value: Optional[str] = None
+    status_hint: Literal["active", "historical", "unspecified"] = "unspecified"
+    relationship: Optional[str] = None
+    historical_context: bool = False
+    anaphoric_subject: bool = False
+    needs_clarification: bool = False
+    clarification_reason: Optional[str] = None
     temporal: TemporalParseResult
     context: ContextParseResult
 
@@ -146,10 +154,14 @@ def parse_temporal_expression(
     """
     ref_utc = _ensure_utc(reference_time) if reference_time is not None else None
     has_historical_cue = bool(
-        re.search(r"\b(previously|formerly|historically|used to|in the past)\b", text, flags=re.I)
+        re.search(
+            r"\b(previously|previous|prior|formerly|historically|used to|in the past|still used)\b",
+            text,
+            flags=re.I,
+        )
     )
     has_current_cue = bool(
-        re.search(r"\b(currently|right now|as of now)\b", text, flags=re.I)
+        re.search(r"\b(currently|right now|as of now|now)\b", text, flags=re.I)
     )
 
     # 1. Explicit ISO date: YYYY-MM-DD
@@ -382,9 +394,9 @@ def parse_temporal_expression(
                 reason=f"Grounded '{m_rel.group(0)}' relative to {ref_utc.isoformat()}.",
             )
 
-    # 8. "currently" / "right now" / "as of now"
+    # 8. "currently" / "right now" / "as of now" / "now"
     if has_current_cue:
-        m_cur = re.search(r"\b(currently|right now|as of now)\b", text, flags=re.I)
+        m_cur = re.search(r"\b(currently|right now|as of now|now)\b", text, flags=re.I)
         expr = m_cur.group(0) if m_cur else "currently"
         if ref_utc is not None:
             return TemporalParseResult(
@@ -404,9 +416,13 @@ def parse_temporal_expression(
             reason=f"Current-state cue '{expr}' targets active memories without a fixed timestamp.",
         )
 
-    # 9. Historical cue without specific timestamp ("previously", "formerly", "used to")
+    # 9. Historical cue without specific timestamp ("previously", "previous", "prior", "used to", "still used")
     if has_historical_cue:
-        m_hist = re.search(r"\b(previously|formerly|historically|used to|in the past)\b", text, flags=re.I)
+        m_hist = re.search(
+            r"\b(previously|previous|prior|formerly|historically|used to|in the past|still used)\b",
+            text,
+            flags=re.I,
+        )
         expr = m_hist.group(0) if m_hist else "previously"
         return TemporalParseResult(
             status="historical_unanchored",
@@ -529,6 +545,51 @@ def parse_context_scope(text: str) -> ContextParseResult:
     )
 
 
+_ANAPHORIC_SUBJECT_RE = re.compile(
+    r"^(?:"
+    r"(?:the\s+)?(?:previous|prior|old|earlier|former|current|new|same)\s+"
+    r"(?:deployment|release|version|build|server|service|instance|setup|environment)"
+    r"|it|that\s+(?:server|service|deployment|release|instance)"
+    r"|this\s+(?:server|service|deployment|release|instance)"
+    r")$",
+    flags=re.I,
+)
+
+_OF_ENTITY_SUBJECT_RE = re.compile(
+    r"^(?:the\s+)?(?:previous|prior|old|earlier|former|current|new)\s+"
+    r"(?:deployment|release|version|build|runtime|setup)\s+of\s+(?P<ent>.+)$",
+    flags=re.I,
+)
+
+_LEAD_ACTOR_PREFIX = r"(?:(?:we(?:\s+have)?|our\s+team|the\s+team|engineers?|ops)\s+)"
+
+
+def _resolve_subject_entity(
+    raw_subject: str,
+    context_entity: Optional[str] = None,
+) -> tuple[str, bool, bool, Optional[str]]:
+    """
+    Normalize a subject phrase into `(entity_slug, anaphoric_subject, needs_clarification, reason)`.
+    Resolves implicit subjects (e.g. 'The previous deployment') only when `context_entity` is supplied.
+    """
+    cleaned = raw_subject.strip()
+    of_match = _OF_ENTITY_SUBJECT_RE.match(cleaned)
+    if of_match:
+        return _slug(of_match.group("ent")), False, False, None
+
+    if _ANAPHORIC_SUBJECT_RE.match(cleaned):
+        if context_entity and context_entity.strip():
+            return _slug(context_entity), True, False, None
+        return (
+            _slug(cleaned),
+            True,
+            True,
+            f"Statement references an implicit subject ('{cleaned}') without naming the target entity.",
+        )
+
+    return _slug(cleaned), False, False, None
+
+
 def strip_temporal_and_context_clauses(text: str) -> str:
     """Remove recognized temporal and context qualifiers to expose the core claim."""
     cleaned = text.strip().rstrip(".")
@@ -540,7 +601,7 @@ def strip_temporal_and_context_clauses(text: str) -> str:
         r"\b(?:(?:on|as of|since|before)\s+)?\d{4}-\d{2}(?:-\d{2})?\b",
         r"\b(?:since\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b",
         r"\b(?:\d+\s+(?:day|days|week|weeks)\s+ago)\b",
-        r"\b(?:last month|last week|yesterday|today|currently|right now|as of now|previously|formerly|historically)\b",
+        r"\b(?:last month|last week|yesterday|today|currently|right now|as of now|now|previously|formerly|historically)\b",
         r"\b(?:in|for|on|under)\s+(?:the\s+)?(?:prod|production|staging|dev|development)(?:\s+environment|\s+env)?\b",
         r"\benv(?:ironment)?\s*[:=]\s*(?:prod|production|staging|dev|development)\b",
         r"\b(?:in|for|under|on)\s+project\s+[A-Za-z0-9_-]+\b",
@@ -562,68 +623,318 @@ def strip_temporal_and_context_clauses(text: str) -> str:
 def extract_nl_claim(
     text: str,
     reference_time: Optional[datetime] = None,
+    context_entity: Optional[str] = None,
 ) -> NLClaimExtraction:
     """
     Extract structured (entity, attribute, value), explicit context_scope,
+    migration/transition metadata (old_value, new_value, status_hint, historical_context),
     and grounded/ambiguous temporal metadata from natural language.
     """
     temporal = parse_temporal_expression(text, reference_time=reference_time)
     context = parse_context_scope(text)
     core = strip_temporal_and_context_clauses(text)
 
-    # Pattern 1: Python runtime claim
+    def _combine_clarification(
+        subj_clarify: bool,
+        subj_reason: Optional[str],
+    ) -> tuple[bool, Optional[str]]:
+        if temporal.needs_clarification:
+            return True, temporal.reason
+        if context.needs_clarification:
+            return True, context.reason
+        if subj_clarify:
+            return True, subj_reason
+        return False, None
+
+    # Pattern M1: "<Actor?> migrated/upgraded/moved/switched <Entity> from Python <old> to Python <new>"
+    # or intransitive/passive "<Entity> (has/was)? migrated/switched from Python <old> to Python <new>"
+    py_mig_match = re.match(
+        rf"^{_LEAD_ACTOR_PREFIX}?(?:have\s+|has\s+)?(?:migrated|upgraded|moved|switched|transitioned)\s+"
+        r"(?P<ent>.+?)\s+from\s+python\s+(?P<old>[\d.]+)\s+to\s+(?:python\s+)?(?P<val>[\d.]+)$",
+        core,
+        flags=re.I,
+    ) or re.match(
+        r"^(?P<ent>.+?)\s+(?:(?:has|have|was|were)\s+)?(?:migrated|upgraded|moved|switched|transitioned)\s+"
+        r"from\s+python\s+(?P<old>[\d.]+)\s+to\s+(?:python\s+)?(?P<val>[\d.]+)$",
+        core,
+        flags=re.I,
+    )
+    if py_mig_match:
+        ent_slug, anaphoric, subj_clar, subj_reason = _resolve_subject_entity(
+            py_mig_match.group("ent"), context_entity
+        )
+        need_clar, clar_reason = _combine_clarification(subj_clar, subj_reason)
+        return NLClaimExtraction(
+            entity=ent_slug,
+            attribute="python_version",
+            value=py_mig_match.group("val"),
+            context_scope=context.context_scope,
+            old_value=py_mig_match.group("old"),
+            new_value=py_mig_match.group("val"),
+            status_hint="active",
+            relationship="migrated_from_to",
+            historical_context=True,
+            anaphoric_subject=anaphoric,
+            needs_clarification=need_clar,
+            clarification_reason=clar_reason,
+            temporal=temporal,
+            context=context,
+        )
+
+    # Pattern M2: "<Actor?> migrated/updated <Entity>'s <attribute> from <old> to <new>"
+    poss_mig_match = re.match(
+        rf"^{_LEAD_ACTOR_PREFIX}?(?:have\s+|has\s+)?(?:migrated|upgraded|moved|changed|updated|switched)\s+"
+        r"(?P<ent>.+?)'s\s+(?P<attr>.+?)\s+from\s+(?P<old>.+?)\s+to\s+(?P<val>.+)$",
+        core,
+        flags=re.I,
+    )
+    if poss_mig_match:
+        ent_slug, anaphoric, subj_clar, subj_reason = _resolve_subject_entity(
+            poss_mig_match.group("ent"), context_entity
+        )
+        need_clar, clar_reason = _combine_clarification(subj_clar, subj_reason)
+        return NLClaimExtraction(
+            entity=ent_slug,
+            attribute=_slug(poss_mig_match.group("attr")),
+            value=poss_mig_match.group("val").strip(),
+            context_scope=context.context_scope,
+            old_value=poss_mig_match.group("old").strip(),
+            new_value=poss_mig_match.group("val").strip(),
+            status_hint="active",
+            relationship="migrated_from_to",
+            historical_context=True,
+            anaphoric_subject=anaphoric,
+            needs_clarification=need_clar,
+            clarification_reason=clar_reason,
+            temporal=temporal,
+            context=context,
+        )
+
+    # Pattern M3: "<Actor?> moved/migrated/upgraded <Entity> from version <old> to version <new>"
+    ver_mig_match = re.match(
+        rf"^{_LEAD_ACTOR_PREFIX}?(?:have\s+|has\s+)?(?:migrated|upgraded|moved|switched|updated|transitioned)\s+"
+        r"(?P<ent>.+?)\s+from\s+(?:version\s+|v)(?P<old>[A-Za-z0-9._-]+)\s+to\s+(?:version\s+|v)?(?P<val>[A-Za-z0-9._-]+)$",
+        core,
+        flags=re.I,
+    ) or re.match(
+        r"^(?P<ent>.+?)\s+(?:(?:has|have|was|were)\s+)?(?:migrated|upgraded|moved|switched|updated|transitioned)\s+"
+        r"from\s+(?:version\s+|v)(?P<old>[A-Za-z0-9._-]+)\s+to\s+(?:version\s+|v)?(?P<val>[A-Za-z0-9._-]+)$",
+        core,
+        flags=re.I,
+    )
+    if ver_mig_match:
+        ent_slug, anaphoric, subj_clar, subj_reason = _resolve_subject_entity(
+            ver_mig_match.group("ent"), context_entity
+        )
+        need_clar, clar_reason = _combine_clarification(subj_clar, subj_reason)
+        old_v = ver_mig_match.group("old").strip()
+        new_v = ver_mig_match.group("val").strip()
+        return NLClaimExtraction(
+            entity=ent_slug,
+            attribute="version",
+            value=new_v,
+            context_scope=context.context_scope,
+            old_value=old_v,
+            new_value=new_v,
+            status_hint="active",
+            relationship="migrated_from_to",
+            historical_context=True,
+            anaphoric_subject=anaphoric,
+            needs_clarification=need_clar,
+            clarification_reason=clar_reason,
+            temporal=temporal,
+            context=context,
+        )
+
+    # Pattern P0b: "<Actor> migrated/upgraded/moved/switched <Entity> to Python <val>"
+    py_lead_match = re.match(
+        rf"^{_LEAD_ACTOR_PREFIX}(?:have\s+|has\s+)?(?P<verb>migrated|upgraded|moved|switched)\s+"
+        r"(?P<ent>.+?)\s+to\s+python\s+(?P<val>[\d.]+)$",
+        core,
+        flags=re.I,
+    )
+    if py_lead_match:
+        ent_slug, anaphoric, subj_clar, subj_reason = _resolve_subject_entity(
+            py_lead_match.group("ent"), context_entity
+        )
+        need_clar, clar_reason = _combine_clarification(subj_clar, subj_reason)
+        val = py_lead_match.group("val")
+        return NLClaimExtraction(
+            entity=ent_slug,
+            attribute="python_version",
+            value=val,
+            context_scope=context.context_scope,
+            new_value=val,
+            status_hint="active",
+            relationship="migration",
+            historical_context=False,
+            anaphoric_subject=anaphoric,
+            needs_clarification=need_clar,
+            clarification_reason=clar_reason,
+            temporal=temporal,
+            context=context,
+        )
+
+    # Pattern 1: Python runtime claim (current, migration, or historical)
     py_match = re.match(
-        r"^(?P<ent>.+?)\s+(?:uses|used|used to use|migrated to|upgraded to|runs on|runs|switched to|targets)\s+python\s+(?P<val>[\d.]+)$",
+        r"^(?P<ent>.+?)\s+(?P<verb>"
+        r"(?:is|are|was|were)\s+(?:still\s+)?(?:running(?:\s+on)?|using)"
+        r"|uses|used|used to (?:use|run)|still\s+(?:uses|used|runs|ran)"
+        r"|migrated to|upgraded to|moved to|runs on|runs|ran|switched to|targets"
+        r")\s+python\s+(?P<val>[\d.]+)$",
         core,
         flags=re.I,
     )
     if py_match:
+        ent_slug, anaphoric, subj_clar, subj_reason = _resolve_subject_entity(
+            py_match.group("ent"), context_entity
+        )
+        need_clar, clar_reason = _combine_clarification(subj_clar, subj_reason)
+        verb_lower = py_match.group("verb").lower()
+        val = py_match.group("val")
+        is_hist = (
+            temporal.temporal_role == "historical_reference"
+            or bool(re.search(r"\b(?:used|ran|was|were|still used)\b", verb_lower))
+        )
+        is_mig = bool(re.search(r"\b(?:migrated|upgraded|moved|switched)\b", verb_lower))
         return NLClaimExtraction(
-            entity=_slug(py_match.group("ent")),
+            entity=ent_slug,
             attribute="python_version",
-            value=py_match.group("val"),
+            value=val,
             context_scope=context.context_scope,
+            old_value=val if is_hist else None,
+            new_value=None if is_hist else val,
+            status_hint="historical" if is_hist else "active",
+            relationship="historical_state" if is_hist else ("migration" if is_mig else "current_state"),
+            historical_context=is_hist,
+            anaphoric_subject=anaphoric,
+            needs_clarification=need_clar,
+            clarification_reason=clar_reason,
             temporal=temporal,
             context=context,
         )
 
     # Pattern 2: "<Entity>'s <attribute> <verb> <value>"
     poss_match = re.match(
-        r"^(?P<ent>.+?)'s\s+(?P<attr>.+?)\s+(?:is|was|changed to|updated to|upgraded to|set to|is now|became|remains)\s+(?P<val>.+)$",
+        r"^(?P<ent>.+?)'s\s+(?P<attr>.+?)\s+(?P<verb>is|was|changed to|updated to|upgraded to|set to|is now|became|remains)\s+(?P<val>.+)$",
         core,
         flags=re.I,
     )
     if poss_match:
+        ent_slug, anaphoric, subj_clar, subj_reason = _resolve_subject_entity(
+            poss_match.group("ent"), context_entity
+        )
+        need_clar, clar_reason = _combine_clarification(subj_clar, subj_reason)
+        verb_lower = poss_match.group("verb").lower()
+        val = poss_match.group("val").strip()
+        is_hist = temporal.temporal_role == "historical_reference" or verb_lower == "was"
         return NLClaimExtraction(
-            entity=_slug(poss_match.group("ent")),
+            entity=ent_slug,
             attribute=_slug(poss_match.group("attr")),
-            value=poss_match.group("val").strip(),
+            value=val,
             context_scope=context.context_scope,
+            old_value=val if is_hist else None,
+            new_value=None if is_hist else val,
+            status_hint="historical" if is_hist else "active",
+            relationship="historical_state" if is_hist else "current_state",
+            historical_context=is_hist,
+            anaphoric_subject=anaphoric,
+            needs_clarification=need_clar,
+            clarification_reason=clar_reason,
+            temporal=temporal,
+            context=context,
+        )
+
+    # Pattern 2b: Passive lifecycle event "<Entity> was/has been/is upgraded|updated|migrated|restarted|deployed|patched"
+    lifecycle_match = re.match(
+        r"^(?P<ent>[A-Za-z0-9_ -]+?)\s+(?:was|has been|is)\s+"
+        r"(?P<ev>upgraded|updated|migrated|restarted|deployed|patched|deprecated)$",
+        core,
+        flags=re.I,
+    )
+    if lifecycle_match:
+        ent_slug, anaphoric, subj_clar, subj_reason = _resolve_subject_entity(
+            lifecycle_match.group("ent"), context_entity
+        )
+        need_clar, clar_reason = _combine_clarification(subj_clar, subj_reason)
+        ev_val = lifecycle_match.group("ev").strip().lower()
+        return NLClaimExtraction(
+            entity=ent_slug,
+            attribute="state",
+            value=ev_val,
+            context_scope=context.context_scope,
+            new_value=ev_val,
+            status_hint="active",
+            relationship="lifecycle_event",
+            historical_context=False,
+            anaphoric_subject=anaphoric,
+            needs_clarification=need_clar,
+            clarification_reason=clar_reason,
             temporal=temporal,
             context=context,
         )
 
     # Pattern 3: "<Entity> uses/migrated to/switched to/requires <value>"
     verb_match = re.match(
-        r"^(?P<ent>[A-Za-z0-9_ -]+?)\s+(?:is|was|uses|has|migrated to|switched to|requires)\s+(?P<val>.+)$",
+        r"^(?P<ent>[A-Za-z0-9_ -]+?)\s+(?P<verb>is|was|uses|has|migrated to|switched to|requires)\s+(?P<val>.+)$",
         core,
         flags=re.I,
     )
     if verb_match:
+        ent_slug, anaphoric, subj_clar, subj_reason = _resolve_subject_entity(
+            verb_match.group("ent"), context_entity
+        )
+        need_clar, clar_reason = _combine_clarification(subj_clar, subj_reason)
+        verb_lower = verb_match.group("verb").lower()
+        val = verb_match.group("val").strip()
+        is_hist = temporal.temporal_role == "historical_reference" or verb_lower == "was"
         return NLClaimExtraction(
-            entity=_slug(verb_match.group("ent")),
+            entity=ent_slug,
             attribute="state",
-            value=verb_match.group("val").strip(),
+            value=val,
             context_scope=context.context_scope,
+            old_value=val if is_hist else None,
+            new_value=None if is_hist else val,
+            status_hint="historical" if is_hist else "active",
+            relationship="historical_state" if is_hist else "current_state",
+            historical_context=is_hist,
+            anaphoric_subject=anaphoric,
+            needs_clarification=need_clar,
+            clarification_reason=clar_reason,
             temporal=temporal,
             context=context,
         )
 
+    need_clar, clar_reason = _combine_clarification(False, None)
     return NLClaimExtraction(
         entity=_slug(core[:40]),
         attribute="fact",
         value=core or text.strip(),
         context_scope=context.context_scope,
+        needs_clarification=need_clar,
+        clarification_reason=clar_reason,
         temporal=temporal,
         context=context,
     )
+
+
+def extract_nl_claims(
+    statements: Sequence[str],
+    reference_time: Optional[datetime] = None,
+) -> list[NLClaimExtraction]:
+    """
+    Extract structured claims across an ordered sequence of related statements,
+    propagating the latest explicit entity to anaphoric follow-ups (e.g. 'The previous deployment...').
+    """
+    results: list[NLClaimExtraction] = []
+    active_entity: Optional[str] = None
+    for stmt in statements:
+        extracted = extract_nl_claim(
+            stmt,
+            reference_time=reference_time,
+            context_entity=active_entity,
+        )
+        if not extracted.anaphoric_subject and extracted.entity != "unknown" and extracted.attribute != "fact":
+            active_entity = extracted.entity
+        results.append(extracted)
+    return results

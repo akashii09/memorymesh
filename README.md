@@ -47,7 +47,7 @@ Conventional Naive RAG follows a flat `Store → Retrieve → Generate` pipeline
   Raw NL or Structured Claim
               │
               ▼
-   ┌─────────────────────┐      Local Regex Parser (86/100 offline)
+   ┌─────────────────────┐      Local NLU/Regex (migrations, multi-claim, 86/100 offline)
    │  LLMAdapter         │◄───► Optional Gemini / OpenAI REST fallback
    └──────────┬──────────┘
               │ (entity, attribute, value, context_scope)
@@ -65,7 +65,7 @@ Conventional Naive RAG follows a flat `Store → Retrieve → Generate` pipeline
               ▼
    ┌─────────────────────┐      5 Sequential Gates:
    │  MemoryRetriever    │─────► 1. RBAC ([REDACTED]) 2. Temporal
-   └──────────┬──────────┘       3. Reliability 4. Context 5. Scoring
+   └──────────┬──────────┘       3. Reliability 4. Context 5. Bounded Semantic/Entity Score
               │
               ▼
    ┌─────────────────────┐
@@ -77,10 +77,11 @@ Conventional Naive RAG follows a flat `Store → Retrieve → Generate` pipeline
 * **`memorymesh/models.py`**: Pydantic models (`MemoryNode`, `MemoryEdge`, `SourceProvenance`, `SourceAuthority`, `MemoryStatus`, `EdgeType`, `ResolutionAction`, `IngestionResult`).
 * **`memorymesh/config.py`**: `pydantic-settings` configuration loader supporting `MEMORYMESH_LLM_MODE` (`auto`, `local`, `gemini`, `openai`) and `MEMORYMESH_DB_PATH`.
 * **`memorymesh/store.py`**: Persistent SQLite store (`memory_nodes`, `memory_edges`, `audit_log`) with transaction context management, temporal queries, RBAC-filtered NetworkX export, and RBAC-filtered audit log retrieval.
-* **`memorymesh/llm_adapter.py`**: Hybrid offline deterministic extractor/synthesizer (`_extract_locally()`) with optional Gemini (priority 1) and OpenAI (priority 2) REST calls.
+* **`memorymesh/llm_adapter.py`**: Hybrid offline deterministic extractor/synthesizer (`_extract_locally()`, supporting migration old/new versions, multi-claim statements, and passive lifecycle events) with optional Gemini (priority 1) and OpenAI (priority 2) REST calls.
+* **`memorymesh/nl_parser.py`**: Deterministic NL temporal, context-scope, migration (`old_value`/`new_value`), multi-claim (`extract_nl_claims`), and anaphoric-clarification parser.
 * **`memorymesh/engine.py`**: Conflict resolution engine, corroboration confidence math, chronological supersession checks, conservative refinement (`MODIFY`), BFS `DEPENDS_ON` cascades (`NEEDS_REVIEW`), and authorized human resolution (`resolve_contested`).
-* **`memorymesh/retriever.py`**: 5-gate explainable retriever returning `RetrievalResult` (`answer`, `selected_memories`, `excluded_memories`, `warnings`, `latency_ms`).
-* **`benchmarks/`**: Independent TF-IDF baselines (`naive_rag.py`), Pydantic dataset schema (`schema.py`), 100-scenario deterministic builder (`dataset.py`, `scenarios_100.json`), metric aggregator (`metrics.py`), runner (`runner.py`), and generated reports (`benchmarks/reports/`).
+* **`memorymesh/retriever.py`**: 5-gate explainable retriever returning `RetrievalResult` (`answer`, `selected_memories`, `excluded_memories`, `warnings`, `latency_ms`) with bounded concept-to-attribute matching, cautious lifecycle lexical fallbacks, and strict entity isolation.
+* **`benchmarks/`**: Independent TF-IDF baselines (`naive_rag.py`), Pydantic dataset schema (`schema.py`), 100-scenario deterministic builder (`dataset.py`, `scenarios_100.json`), independent frozen 36-scenario held-out builder/evaluator (`heldout_dataset.py`, `heldout_36.json`, `heldout_eval.py`), metric aggregator (`metrics.py`), runner (`runner.py`), and generated reports (`benchmarks/reports/`).
 * **`api/`**: FastAPI REST service (`api/app.py`) and single-page HTML/JS dashboard (`api/static/index.html`).
 
 ---
@@ -88,7 +89,7 @@ Conventional Naive RAG follows a flat `Store → Retrieve → Generate` pipeline
 ## 5. Complete Ingestion-to-Query Workflow
 
 1. **Ingestion (`MemoryEngine.ingest`):**
-   * If `entity`, `attribute`, `value`, and `context_scope` are already provided, redundant extraction is skipped; otherwise `LLMAdapter.extract_claim()` parses raw text into `(entity, attribute, value, context_scope)`.
+   * If `entity`, `attribute`, `value`, and `context_scope` are already provided, redundant extraction is skipped; otherwise `LLMAdapter.extract_claim()` or deterministic `nl_parser` (`parse_nl=True`) parses raw text into structured claims—extracting migration `old_value`/`new_value` pairs, supporting multi-claim inputs (`extract_nl_claims`), and requesting clarification on ambiguous or anaphoric subjects (e.g., `"The previous deployment..."` without entity context).
    * Confidence is initialized from `provenance.source_type.weight()` (capped at `0.99`).
    * Inside `store.transaction()`, MemoryMesh queries existing `ACTIVE`, `NEEDS_REVIEW`, and `CONTESTED` nodes for `(entity, attribute)`.
    * It resolves the claim (`ADD_NEW`, `COEXIST`, `MERGE`, `MODIFY`, `SUPERSEDE`, `REJECT`, or `CONTEST`), writes nodes/edges/audit entries atomically, and propagates `NEEDS_REVIEW` via BFS if an upstream node changed.
@@ -98,7 +99,7 @@ Conventional Naive RAG follows a flat `Store → Retrieve → Generate` pipeline
      2. **Temporal Gate** — enforces `valid_from <= as_of < valid_to`.
      3. **Reliability Gate** — excludes `REJECTED` and `CONTESTED` nodes (emitting `CONTESTED` topic alerts only if authorized, context-compatible, and lexically relevant).
      4. **Context Scope Gate** — excludes nodes whose `context_scope` disagrees with `context_filter` on any shared key.
-     5. **Lexical/Structural Relevance & Composite Scoring** — tokenizes `content`, `entity`, `attribute`, `value`, discards zero-overlap candidates (`LOW_RELEVANCE`), ranks top-$k$, attaches `NEEDS_REVIEW` warnings, and synthesizes a grounded answer.
+     5. **Bounded Semantic/Lexical Relevance, Strict Entity Isolation & Composite Scoring** — uses normalized keyword overlap (stripping possessive `'s`), bounded concept-to-attribute semantic matching (e.g., `runtime`/`interpreter`/`language`/`python` → `python_version`/`base_runtime`/`runtime`, `version`/`release` → `version`/`api_version`/`release`), cautious lexical fallback on lifecycle states (emitting `Partial Match (Not Specified)` warnings without fabricating missing attributes), longest exact-entity specificity, and target-entity / distinguishing-subject guards so absent entities abstain (`[]`) instead of falling back to unrelated entities—all **without** a vector database or dense embeddings. Ranks top-$k$, attaches `NEEDS_REVIEW` warnings, and synthesizes a grounded answer.
 
 ---
 
@@ -201,7 +202,7 @@ The Task C dataset (`benchmarks/scenarios_100.json`, verified deterministic from
 
 ## 13. Actual Benchmark Results
 
-Measured directly from [benchmark_report.json](file:///Users/akashiverma/.gemini/antigravity/scratch/memorymesh/benchmarks/reports/benchmark_report.json) and [benchmark_report.md](file:///Users/akashiverma/.gemini/antigravity/scratch/memorymesh/benchmarks/reports/benchmark_report.md) (`python3 -m benchmarks.runner --output-dir benchmarks/reports`):
+Measured directly from [benchmark_report.json](benchmarks/reports/benchmark_report.json) and [benchmark_report.md](benchmarks/reports/benchmark_report.md) (`python3 -m benchmarks.runner --output-dir benchmarks/reports`):
 
 ### Structured Track (`100` Evaluated, `0` `NOT_SUPPORTED`)
 
@@ -242,6 +243,14 @@ Measured directly from [benchmark_report.json](file:///Users/akashiverma/.gemini
 * **Why Metadata-RBAC Naive RAG scores `36%`:** `23` of its `36` passing structured scenarios come strictly from empty RBAC abstentions (`23/30` abstention accuracy when unauthorized chunks are filtered out). Across the remaining `77` non-abstention scenarios it passes `13/77` (`16.9%`; `13/70` = `18.6%` on answerable queries). Likewise, its `84.6%` overall duplicate rate occurs only because unauthorized empty RBAC duplicate queries (`DUP-13`/`14`/`15`) remain in the denominator; on public duplicate scenarios (`Public Retrieval Duplicate Rate`), it retrieves `100.0%` duplicates.
 * **Latency Trade-off:** MemoryMesh executes in `0.138 ms` median (`structured`) / `0.089 ms` median (`raw_nl`) per query (~`4–7x` slower than flat in-memory TF-IDF at ~`0.02 ms`, due to SQLite/RBAC/temporal/graph checks), remaining sub-millisecond at 100-scenario scale.
 
+### Independent Frozen Synthetic Held-Out Evaluation (`heldout_36.json`)
+
+To test generalization beyond development examples, [benchmarks/heldout_36.json](benchmarks/heldout_36.json) (`36` synthetic scenarios across `9` categories using entities disjoint from `scenarios_100.json`, authored with zero `memorymesh.*` imports in [benchmarks/heldout_dataset.py](benchmarks/heldout_dataset.py)) was frozen (`SHA-256: 0ac292ec8eb321a09fcf1a5b7f317d83f1930baf5213fd6de9d7ca310b1d8815`) and evaluated in offline local mode (`MEMORYMESH_LLM_MODE=local`):
+
+* **Original Pre-Remediation Independent Result ([heldout_benchmark_report.md](benchmarks/reports/heldout_benchmark_report.md)):** **`31/36` (`86.1%`)** clean retrieval correctness (vs. `7/36` / `19.4%` raw Standard Naive RAG and `10/36` / `27.8%` raw Metadata-RBAC Naive RAG; `3/3` and `4/4` on those baselines' architectural capable subsets). Original frozen reports ([heldout_benchmark_report.public.json](benchmarks/reports/heldout_benchmark_report.public.json) & [heldout_benchmark_report.md](benchmarks/reports/heldout_benchmark_report.md)) and `heldout_36.json` checksums remain preserved unchanged.
+* **Post-Hoc Remediation Observation:** After three targeted fixes in [retriever.py](memorymesh/retriever.py) (`HO-09` longest exact-entity specificity, `HO-33` unanchored lowercase absent-entity abstention, and `HO-29` omitting restricted `target_entity` from `low_relevance` exclusion detail), a live check scored **`33/36`** (`4/4` on entity isolation, similar names, RBAC access denied, and unusual phrasing; `3` non-tuned `nl_paraphrases` extraction failures remaining). **This post-hoc result is NOT an independent benchmark score.**
+* **Scope Warning:** Both `scenarios_100.json` and `heldout_36.json` are **synthetic and controlled** datasets evaluated offline; **do not present either result as generalized real-world accuracy**.
+
 ---
 
 ## 14. Installation & Setup Instructions (macOS)
@@ -267,7 +276,7 @@ cp .env.example .env
 
 ## 15. Exact Run Commands
 
-* **Run the full test suite (`209 passed, 0 failed`):**
+* **Run the full test suite (`227 passed`):**
   ```bash
   pytest
   ```
@@ -359,7 +368,7 @@ Start the server (`MEMORYMESH_LLM_MODE=local uvicorn api.app:app --host 127.0.0.
 1. **Seed Demo Data (`Overview` or `Memory Explorer`):** Click **Run Guided Demo** in the header (or **Run Live Demo** on **Overview**, or ingest sequentially via **Ingest Memory Claim** in **Memory Explorer**). This creates:
    * Public `Gateway Service` (`Python 3.10`) superseded by `Python 3.12` (`verified_system`), cascading `NEEDS_REVIEW` onto dependent `Auth Sidecar`.
    * Restricted `Account 9901` (`allowed_roles=["compliance_auditor"]`) contested between two equal-authority analysts.
-2. **Verify Dependency Cascade Warning (`Smart Retrieval` & `Memory Explorer`):** Open **Smart Retrieval** and query `"What base image does Auth Sidecar use?"` (or `"What is Auth Sidecar's base runtime?"`) — MemoryMesh displays the `NEEDS_REVIEW` warning banner and score breakdown, while **Memory Explorer** shows `SUPERSEDES` and `DEPENDS_ON` edges in the interactive graph.
+2. **Verify Dependency Cascade Warning (`Smart Retrieval` & `Memory Explorer`):** Open **Smart Retrieval** and query `"What is Auth Sidecar's base runtime?"` (via the **Auth Sidecar Runtime** preset, or `"What base image does Auth Sidecar use?"`) — MemoryMesh displays the `NEEDS_REVIEW` warning banner and score breakdown, while **Memory Explorer** shows `SUPERSEDES` and `DEPENDS_ON` edges in the interactive graph.
 3. **Verify RBAC Across All Surfaces (`Memory Explorer`, `Smart Retrieval`, `Access Control`):** Keep **Active Caller Role** set to `support_agent` and click **Refresh Views**:
    * Restricted `Account 9901` nodes and secrets are absent from **Memory Explorer** (graph), **Access Control** (audit ledger), and **Smart Retrieval** (`ACCESS_DENIED` shows `[REDACTED]`).
    * Switch **Active Caller Role** to `compliance_auditor` and click **Refresh Views** — the restricted `CONTESTED` nodes and audit records appear immediately.
@@ -374,7 +383,7 @@ Start the server (`MEMORYMESH_LLM_MODE=local uvicorn api.app:app --host 127.0.0.
 ## 18. Current Limitations & Future Improvements
 
 ### Tested Current Limitations
-* **Lexical/Structural Retrieval (No Vector Embeddings):** MemoryMesh retrieval uses normalized keyword overlap plus `entity`/`attribute` structural bonuses, context, confidence, and recency weights—not dense vector embeddings or semantic similarity search. Single-character possessive tokenization (`'s` → `s`) can match unintended queries if possessive wording appears in unrelated nodes.
+* **Bounded Lexical/Semantic Matching (No Vector Database or Dense Embeddings):** MemoryMesh retrieval combines normalized keyword overlap (stripping possessive `'s`), bounded concept-to-attribute semantic matching (`runtime`/`interpreter`/`language`/`python` → `python_version`/`base_runtime`/`runtime`; `version`/`release` → `version`/`api_version`/`release`), cautious lexical fallbacks with explicit `Partial Match (Not Specified)` warnings, context/confidence/recency weights, and strict entity isolation/absent-entity abstention—without vector databases or dense embeddings. Open-domain synonyms outside the bounded concept table still require shared lexical tokens or entity names.
 * **Offline Local Extractor Scope (`14` `NOT_SUPPORTED` Raw-NL Scenarios):** `_extract_locally()` handles standard `"<Entity> uses Python <v>"`, `"<Entity>'s <attr> is/changed to <val>"`, and `"<Entity> is/uses/has/migrated to/requires <val>"` patterns with `prod`/`staging`/`dev` env tags. It does not parse multi-clause prose, unpossessive attributes, non-`env` scopes (`region`, `channel`, `tier`), and has a known substring quirk where `"Prod"` in an entity name (e.g., `"Prod Vault"`) injects `context_scope={"env": "prod"}`.
 * **Exact ACL Matching:** `allowed_roles` checks exact membership (plus `"all"` and `"admin"`) without hierarchical role inheritance.
 * **Demo Identity & Authentication Limitation:** The current RBAC demo accepts `caller_role` and `reviewer_id` values supplied by the client. These values demonstrate role-based access enforcement but are not authenticated identities. Production deployment must integrate trusted identity verification through JWT/OIDC or an equivalent authentication layer.
@@ -406,11 +415,16 @@ memorymesh/
 ├── benchmarks/
 │   ├── __init__.py                    # Baseline package exports
 │   ├── dataset.py                     # Deterministic 100-scenario dataset builder
+│   ├── heldout_36.json                # Frozen independent 36-scenario synthetic held-out dataset
+│   ├── heldout_dataset.py             # Stdlib/Pydantic held-out builder (no memorymesh imports)
+│   ├── heldout_eval.py                # Independent held-out evaluation runner
 │   ├── metrics.py                     # Guarded metric models & aggregators
 │   ├── naive_rag.py                   # Independent Standard & Metadata-RBAC TF-IDF baselines
 │   ├── reports/
 │   │   ├── benchmark_report.json      # Machine-readable Task D results (Structured & Raw-NL)
-│   │   └── benchmark_report.md        # Human-readable benchmark comparison tables
+│   │   ├── benchmark_report.md        # Human-readable benchmark comparison tables
+│   │   ├── heldout_benchmark_report.public.json # Sanitized preserved pre-remediation held-out report
+│   │   └── heldout_benchmark_report.md          # Preserved pre-remediation held-out Markdown summary
 │   ├── runner.py                      # Isolated-DB benchmark runner & CLI
 │   ├── scenarios_100.json             # Frozen 100-scenario dataset snapshot
 │   ├── schema.py                      # Independent Pydantic v2 benchmark schemas
@@ -437,14 +451,17 @@ memorymesh/
     ├── test_day3_resolution.py        # Contested resolution & reviewer RBAC tests
     ├── test_day3_retriever.py         # 5-gate retrieval, entity-aware & warning tests
     ├── test_e2e_functional.py         # End-to-end functional, RBAC, boundary & UI regression suite
+    ├── test_heldout_benchmark.py      # Held-out checksum, disjointness & preserved-report checks
     ├── test_modify.py                 # Safe memory modification & refinement tests
     ├── test_naive_rag.py              # Baseline isolation & TF-IDF tests
+    ├── test_nlu_extraction.py         # Migration, multi-claim & anaphora clarification tests
     ├── test_priority1_conflict_validation.py  # Conflict, timeline, duplicate & RBAC regression tests
     ├── test_priority2_benchmark_validation.py # Benchmark reproducibility & zero-hardcoding tests
     ├── test_priority3_dashboard.py    # Dashboard UI polish & view rendering tests
     ├── test_rbac_d1_b3.py             # Role preservation & RBAC tests
     ├── test_rbac_graph_audit_d2.py    # Graph & audit RBAC redaction tests
     ├── test_rbac_write_resolve.py     # Write & resolve RBAC enforcement tests
+    ├── test_semantic_retrieval.py     # Bounded semantic match, entity isolation & fallback tests
     ├── test_stats_health.py           # Dynamic Memory Health (/stats) & verify tests
     ├── test_temporal_context_sprint3.py # NL temporal & multi-context switching tests
     ├── test_transactions.py           # Atomic SQLite transaction rollback tests

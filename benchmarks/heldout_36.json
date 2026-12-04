@@ -1,0 +1,2935 @@
+{
+  "dataset_version": "1.0.0-heldout",
+  "total_scenarios": 36,
+  "category_counts": {
+    "nl_paraphrases": 4,
+    "entity_isolation_absent": 4,
+    "similar_names_overlap": 4,
+    "current_vs_historical": 4,
+    "contradictory_contested": 4,
+    "unsupported_queries": 4,
+    "runtime_version_lifecycle": 4,
+    "rbac_access_denied": 4,
+    "unusual_entity_phrasing": 4
+  },
+  "scenarios": [
+    {
+      "scenario_id": "HO-01",
+      "category": "nl_paraphrases",
+      "description": "Target-before-origin migration phrasing ('onto Python 3.12 from Python 3.10').",
+      "challenge_focus": "Tests NLU robustness on inverted from/to order.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Engineering moved Telemetry Relay onto Python 3.12 from Python 3.10.",
+          "entity": "telemetry_relay",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_rel",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version does Telemetry Relay use?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3.12"
+      ],
+      "forbidden_event_ids": [],
+      "forbidden_values": [],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "telemetry_relay",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": true,
+      "metadata_rbac_capable": true,
+      "baseline_capability_note": "Single active public fact; flat TF-IDF capable."
+    },
+    {
+      "scenario_id": "HO-02",
+      "category": "nl_paraphrases",
+      "description": "Paraphrased current-state update ('Right now Atlas Proxy runs Python 3.12').",
+      "challenge_focus": "Tests leading adverb 'Right now' + supersession over prior Python 3.10.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Atlas Proxy used Python 3.10.",
+          "entity": "atlas_proxy",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "docs_atlas",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": true,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Right now Atlas Proxy runs Python 3.12.",
+          "entity": "atlas_proxy",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_atlas",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": true,
+          "expected_action": "supersede",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What is Atlas Proxy's Python version?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e2"
+      ],
+      "expected_truth_values": [
+        "3.12"
+      ],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [
+        "3.10"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "atlas_proxy",
+      "is_temporal_case": true,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires supersession of stale e1."
+    },
+    {
+      "scenario_id": "HO-03",
+      "category": "nl_paraphrases",
+      "description": "Prepositional past phrasing ('Before the cutover, Mail Relay used Python 3.10') + point-in-time query.",
+      "challenge_focus": "Tests extraction with leading prepositional clause and historical as_of.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Before the cutover, Mail Relay used Python 3.10.",
+          "entity": "mail_relay",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "docs_mail",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Mail Relay migrated to Python 3.12.",
+          "entity": "mail_relay",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_mail",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "supersede",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version did Mail Relay use?",
+        "caller_role": "all",
+        "as_of": "2026-10-15T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3.10"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "mail_relay",
+      "is_temporal_case": true,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires as_of time-travel."
+    },
+    {
+      "scenario_id": "HO-04",
+      "category": "nl_paraphrases",
+      "description": "Colloquial version bump ('Ops bumped Search Indexer to version 4 from version 3').",
+      "challenge_focus": "Tests non-template verb 'bumped' with target-before-origin version order.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Ops bumped Search Indexer to version 4 from version 3.",
+          "entity": "search_indexer",
+          "attribute": "version",
+          "value": "4",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_idx",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "Which version is currently active for Search Indexer?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "4"
+      ],
+      "forbidden_event_ids": [],
+      "forbidden_values": [],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "search_indexer",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": true,
+      "metadata_rbac_capable": true,
+      "baseline_capability_note": "Single active public fact; flat TF-IDF capable."
+    },
+    {
+      "scenario_id": "HO-05",
+      "category": "entity_isolation_absent",
+      "description": "Query asks for absent Phantom Relay while Telemetry Relay has Python 3.12.",
+      "challenge_focus": "Tests strict entity isolation on absent target entity.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Telemetry Relay is running Python 3.12.",
+          "entity": "telemetry_relay",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_rel",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "Which Python version does Phantom Relay run?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "phantom_relay",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires entity-boundary abstention; TF-IDF leaks keyword overlap."
+    },
+    {
+      "scenario_id": "HO-06",
+      "category": "entity_isolation_absent",
+      "description": "Runtime query for absent Canary Worker while Atlas Proxy runs Python 3.12.",
+      "challenge_focus": "Tests runtime semantic isolation on absent entity.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Atlas Proxy is running Python 3.12.",
+          "entity": "atlas_proxy",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_atlas",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What is the current runtime of Canary Worker?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "canary_worker",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires entity-boundary abstention."
+    },
+    {
+      "scenario_id": "HO-07",
+      "category": "entity_isolation_absent",
+      "description": "Horizon Cache only valid starting t2, queried at t_mid_12 while decoy Nebula Broker is valid.",
+      "challenge_focus": "Tests zero cross-entity fallback when target entity is NOT_YET_VALID.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Nebula Broker is running Python 3.12.",
+          "entity": "nebula_broker",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_neb",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Horizon Cache is running Python 3.11.",
+          "entity": "horizon_cache",
+          "attribute": "python_version",
+          "value": "3.11",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_hor",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "Which Python version does Horizon Cache run now?",
+        "caller_role": "all",
+        "as_of": "2026-10-15T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1",
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.11",
+        "3.12"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "horizon_cache",
+      "is_temporal_case": true,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires temporal exclusion + entity isolation."
+    },
+    {
+      "scenario_id": "HO-08",
+      "category": "entity_isolation_absent",
+      "description": "Order Queue only has owner metadata; Nebula Broker has Python 3.12.",
+      "challenge_focus": "Tests entity + attribute isolation when target entity lacks requested attribute.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Order Queue's owner is Fulfillment Team.",
+          "entity": "order_queue",
+          "attribute": "owner",
+          "value": "Fulfillment Team",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "docs_ord",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Nebula Broker is running Python 3.12.",
+          "entity": "nebula_broker",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_neb",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "Which Python version does Order Queue run now?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1",
+        "e2"
+      ],
+      "forbidden_values": [
+        "Fulfillment Team",
+        "3.12"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "order_queue",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires attribute-aware abstention and entity isolation."
+    },
+    {
+      "scenario_id": "HO-09",
+      "category": "similar_names_overlap",
+      "description": "Select Edge Router EU (3.12) without mixing Edge Router (3.10) or Core Router (3.11).",
+      "challenge_focus": "Tests longer exact-entity priority over prefix sibling.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Edge Router uses Python 3.10.",
+          "entity": "edge_router",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_1",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Edge Router EU uses Python 3.12.",
+          "entity": "edge_router_eu",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_2",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e3",
+          "content": "Core Router uses Python 3.11.",
+          "entity": "core_router",
+          "attribute": "python_version",
+          "value": "3.11",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_3",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version does Edge Router EU use?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e2"
+      ],
+      "expected_truth_values": [
+        "3.12"
+      ],
+      "forbidden_event_ids": [
+        "e1",
+        "e3"
+      ],
+      "forbidden_values": [
+        "3.10",
+        "3.11"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "edge_router_eu",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "TF-IDF ranks multiple k=5 router chunks simultaneously."
+    },
+    {
+      "scenario_id": "HO-10",
+      "category": "similar_names_overlap",
+      "description": "Select Edge Router (3.10) cleanly while Edge Router EU (3.12) and Core Router (3.11) exist.",
+      "challenge_focus": "Tests shorter prefix entity precision vs. superset sibling.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Edge Router uses Python 3.10.",
+          "entity": "edge_router",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_1",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Edge Router EU uses Python 3.12.",
+          "entity": "edge_router_eu",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_2",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e3",
+          "content": "Core Router uses Python 3.11.",
+          "entity": "core_router",
+          "attribute": "python_version",
+          "value": "3.11",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_3",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version does Edge Router use?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3.10"
+      ],
+      "forbidden_event_ids": [
+        "e2",
+        "e3"
+      ],
+      "forbidden_values": [
+        "3.12",
+        "3.11"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "edge_router",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Exact entity boundary required when k=5."
+    },
+    {
+      "scenario_id": "HO-11",
+      "category": "similar_names_overlap",
+      "description": "Select Search Indexer runtime (3.12) without mixing Search Worker (3.10).",
+      "challenge_focus": "Tests semantic 'runtime' query with overlapping 'Search' entity prefix.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Search Worker is running Python 3.10.",
+          "entity": "search_worker",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_1",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Search Indexer is running Python 3.12.",
+          "entity": "search_indexer",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_2",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What is the current runtime of Search Indexer?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e2"
+      ],
+      "expected_truth_values": [
+        "3.12"
+      ],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [
+        "3.10"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": "metadata_semantic",
+      "is_single_entity_scoped": true,
+      "target_entity": "search_indexer",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires exact entity isolation + runtime semantic matching."
+    },
+    {
+      "scenario_id": "HO-12",
+      "category": "similar_names_overlap",
+      "description": "Ambiguous singular partial query ('Router') hitting Edge Router (3.10) & Core Router (3.11).",
+      "challenge_focus": "Tests Entity Ambiguity warning emission.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Edge Router uses Python 3.10.",
+          "entity": "edge_router",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_1",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Core Router uses Python 3.11.",
+          "entity": "core_router",
+          "attribute": "python_version",
+          "value": "3.11",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_2",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version does Router use?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1",
+        "e2"
+      ],
+      "expected_truth_values": [
+        "3.10",
+        "3.11"
+      ],
+      "forbidden_event_ids": [],
+      "forbidden_values": [],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [
+        "NEEDS_REVIEW"
+      ],
+      "expected_match_type": null,
+      "is_single_entity_scoped": false,
+      "target_entity": null,
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Entity Ambiguity warning not supported in TF-IDF baselines."
+    },
+    {
+      "scenario_id": "HO-13",
+      "category": "current_vs_historical",
+      "description": "Three-step Ledger Core runtime timeline (3.10 -> 3.11 -> 3.12); current runtime query.",
+      "challenge_focus": "Tests multi-supersession chain returning latest active 3.12 via 'runtime'.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Ledger Core uses Python 3.10.",
+          "entity": "ledger_core",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "docs_1",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Ledger Core migrated to Python 3.11.",
+          "entity": "ledger_core",
+          "attribute": "python_version",
+          "value": "3.11",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_auth",
+          "source_type": "authenticated_user",
+          "verified": false,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "supersede",
+          "is_conflict_test_event": true
+        },
+        {
+          "event_id": "e3",
+          "content": "We have migrated Ledger Core from Python 3.11 to Python 3.12.",
+          "entity": "ledger_core",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_sys",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-11-10T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "supersede",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What is the current runtime of Ledger Core?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e3"
+      ],
+      "expected_truth_values": [
+        "3.12"
+      ],
+      "forbidden_event_ids": [
+        "e1",
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.10",
+        "3.11"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": "metadata_semantic",
+      "is_single_entity_scoped": true,
+      "target_entity": "ledger_core",
+      "is_temporal_case": true,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "TF-IDF returns superseded e1/e2 alongside e3."
+    },
+    {
+      "scenario_id": "HO-14",
+      "category": "current_vs_historical",
+      "description": "Three-step Ledger Core timeline queried at t_mid_12 (between 3.10 and 3.11).",
+      "challenge_focus": "Tests strict [valid_from, valid_to) historical runtime lookup.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Ledger Core uses Python 3.10.",
+          "entity": "ledger_core",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "docs_1",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Ledger Core migrated to Python 3.11.",
+          "entity": "ledger_core",
+          "attribute": "python_version",
+          "value": "3.11",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_auth",
+          "source_type": "authenticated_user",
+          "verified": false,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "supersede",
+          "is_conflict_test_event": true
+        },
+        {
+          "event_id": "e3",
+          "content": "We have migrated Ledger Core from Python 3.11 to Python 3.12.",
+          "entity": "ledger_core",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_sys",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-11-10T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "supersede",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What was the runtime of Ledger Core?",
+        "caller_role": "all",
+        "as_of": "2026-10-15T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3.10"
+      ],
+      "forbidden_event_ids": [
+        "e2",
+        "e3"
+      ],
+      "forbidden_values": [
+        "3.11",
+        "3.12"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": "metadata_semantic",
+      "is_single_entity_scoped": true,
+      "target_entity": "ledger_core",
+      "is_temporal_case": true,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires as_of interval filtering."
+    },
+    {
+      "scenario_id": "HO-15",
+      "category": "current_vs_historical",
+      "description": "Catalog Sync upgraded 3.10 -> 3.12; queried with 'previously' and auto_parse_nl=True.",
+      "challenge_focus": "Tests NL historical_mode recovery of superseded version.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Catalog Sync uses Python 3.10.",
+          "entity": "catalog_sync",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "docs_cat",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Catalog Sync is now running Python 3.12.",
+          "entity": "catalog_sync",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_cat",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "supersede",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version did Catalog Sync previously use?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": true,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3.10"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [
+        "Current Active Exists"
+      ],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "catalog_sync",
+      "is_temporal_case": true,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires historical_mode NL parsing."
+    },
+    {
+      "scenario_id": "HO-16",
+      "category": "current_vs_historical",
+      "description": "Pulse Aggregator upgraded 3.10 -> 3.12; NL date query 'on 2026-10-15'.",
+      "challenge_focus": "Tests explicit NL ISO date extraction in retriever.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Pulse Aggregator uses Python 3.10.",
+          "entity": "pulse_aggregator",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "docs_p",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Pulse Aggregator migrated to Python 3.12.",
+          "entity": "pulse_aggregator",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_p",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "supersede",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version did Pulse Aggregator use on 2026-10-15?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": true,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3.10"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "pulse_aggregator",
+      "is_temporal_case": true,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires NL date parsing + temporal filtering."
+    },
+    {
+      "scenario_id": "HO-17",
+      "category": "contradictory_contested",
+      "description": "Lower-authority chat rumor contradicting verified_system Beacon Store record.",
+      "challenge_focus": "Tests REJECT decision and exclusion of rumor from retrieval.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Beacon Store is running Python 3.12.",
+          "entity": "beacon_store",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_bcn",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Beacon Store uses Python 3.10.",
+          "entity": "beacon_store",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "chat_rumor",
+          "source_type": "chat_claim",
+          "verified": false,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "reject",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version does Beacon Store use?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3.12"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.10"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "beacon_store",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "TF-IDF returns rejected rumor chunk."
+    },
+    {
+      "scenario_id": "HO-18",
+      "category": "contradictory_contested",
+      "description": "Dispatch Engine equal-authority conflict alongside active Atlas Proxy failover region.",
+      "challenge_focus": "Tests CONTEST quarantine + Conflict Alert + zero decoy entity leakage.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Atlas Proxy's failover region is REGION_GAMMA.",
+          "entity": "atlas_proxy",
+          "attribute": "failover_region",
+          "value": "REGION_GAMMA",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_decoy",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Dispatch Engine's failover region is REGION_ALPHA.",
+          "entity": "dispatch_engine",
+          "attribute": "failover_region",
+          "value": "REGION_ALPHA",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "sre_1",
+          "source_type": "authenticated_user",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e3",
+          "content": "Dispatch Engine's failover region is REGION_BETA.",
+          "entity": "dispatch_engine",
+          "attribute": "failover_region",
+          "value": "REGION_BETA",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "sre_2",
+          "source_type": "authenticated_user",
+          "verified": false,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "contest",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What is Dispatch Engine's failover region?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1",
+        "e2",
+        "e3"
+      ],
+      "forbidden_values": [
+        "REGION_GAMMA",
+        "REGION_ALPHA",
+        "REGION_BETA"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [
+        "Conflict Alert"
+      ],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "dispatch_engine",
+      "is_temporal_case": false,
+      "is_contested_case": true,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires CONTEST quarantine and entity isolation."
+    },
+    {
+      "scenario_id": "HO-19",
+      "category": "contradictory_contested",
+      "description": "Archive Daemon equal-authority contest resolved via reviewer promotion of e2.",
+      "challenge_focus": "Tests end-to-end CONTEST -> resolve -> clean post-resolution query.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Archive Daemon uses Python 3.10.",
+          "entity": "archive_daemon",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "eng_1",
+          "source_type": "authenticated_user",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Archive Daemon uses Python 3.12.",
+          "entity": "archive_daemon",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "eng_2",
+          "source_type": "authenticated_user",
+          "verified": false,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "contest",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": "e2",
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version does Archive Daemon use?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e2"
+      ],
+      "expected_truth_values": [
+        "3.12"
+      ],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [
+        "3.10"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "archive_daemon",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires human conflict resolution lifecycle."
+    },
+    {
+      "scenario_id": "HO-20",
+      "category": "contradictory_contested",
+      "description": "Ingress Controller staging (3.10) vs prod (3.12) coexistence queried via NL scope.",
+      "challenge_focus": "Tests COEXIST preservation and NL context isolation.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Ingress Controller uses Python 3.10 in staging.",
+          "entity": "ingress_controller",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_stg",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": true,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Ingress Controller uses Python 3.12 in prod.",
+          "entity": "ingress_controller",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_prd",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": true,
+          "expected_action": "coexist",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version does Ingress Controller use in staging?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": true,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3.10"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "ingress_controller",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires context_scope coexistence & filtering."
+    },
+    {
+      "scenario_id": "HO-21",
+      "category": "unsupported_queries",
+      "description": "Unstored attribute ('TLS certificate fingerprint') on existing Telemetry Relay.",
+      "challenge_focus": "Tests abstention on unstored property of known entity.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Telemetry Relay is running Python 3.12.",
+          "entity": "telemetry_relay",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_rel",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What is Telemetry Relay's TLS certificate fingerprint?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "telemetry_relay",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "TF-IDF returns Telemetry Relay chunk on entity keyword overlap."
+    },
+    {
+      "scenario_id": "HO-22",
+      "category": "unsupported_queries",
+      "description": "Vague temporal query ('recently') with auto_parse_nl=True.",
+      "challenge_focus": "Tests refusal to guess vague time expression.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Atlas Proxy is running Python 3.12.",
+          "entity": "atlas_proxy",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_atlas",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What runtime did Atlas Proxy use recently?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": "2026-12-01T09:00:00Z",
+        "context_filter": null,
+        "auto_parse_nl": true,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": true,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "atlas_proxy",
+      "is_temporal_case": true,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Clarification abstention not supported by TF-IDF."
+    },
+    {
+      "scenario_id": "HO-23",
+      "category": "unsupported_queries",
+      "description": "Disjunctive context query ('in prod or staging') with auto_parse_nl=True.",
+      "challenge_focus": "Tests refusal to guess ambiguous context scope.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Ingress Controller uses Python 3.10 in staging.",
+          "entity": "ingress_controller",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_stg",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": true,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Ingress Controller uses Python 3.12 in prod.",
+          "entity": "ingress_controller",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_prd",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": true,
+          "expected_action": "coexist",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What Python version does Ingress Controller use in prod or staging?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": true,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1",
+        "e2"
+      ],
+      "forbidden_values": [],
+      "expected_abstention": true,
+      "expected_clarification": true,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "ingress_controller",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Context ambiguity clarification not supported by TF-IDF."
+    },
+    {
+      "scenario_id": "HO-24",
+      "category": "unsupported_queries",
+      "description": "Stopword-only empty query against populated store.",
+      "challenge_focus": "Tests safe abstention on non-specific query.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Telemetry Relay is running Python 3.12.",
+          "entity": "telemetry_relay",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_rel",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "what is the",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": false,
+      "target_entity": null,
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": true,
+      "metadata_rbac_capable": true,
+      "baseline_capability_note": "Stopwords-only abstention works in TF-IDF too."
+    },
+    {
+      "scenario_id": "HO-25",
+      "category": "runtime_version_lifecycle",
+      "description": "'Webhook Dispatcher was upgraded.' queried for Python version with Atlas Proxy 3.12 decoy.",
+      "challenge_focus": "Tests cautious lexical_fallback within entity without implying Python version.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Webhook Dispatcher was upgraded.",
+          "entity": "webhook_dispatcher",
+          "attribute": "state",
+          "value": "upgraded",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_wh",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Atlas Proxy is running Python 3.12.",
+          "entity": "atlas_proxy",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_atlas",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "Which Python version does Webhook Dispatcher run now?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "upgraded"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [
+        "Partial Match"
+      ],
+      "expected_match_type": "lexical_fallback",
+      "is_single_entity_scoped": true,
+      "target_entity": "webhook_dispatcher",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": true,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "TF-IDF leaks Atlas Proxy Python 3.12 and lacks cautious warning."
+    },
+    {
+      "scenario_id": "HO-26",
+      "category": "runtime_version_lifecycle",
+      "description": "'Audit Forwarder was restarted.' queried for Python version with Telemetry Relay 3.12 decoy.",
+      "challenge_focus": "Tests cautious lifecycle fallback on 'restarted' event without fabricating version.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Audit Forwarder was restarted.",
+          "entity": "audit_forwarder",
+          "attribute": "state",
+          "value": "restarted",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_af",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Telemetry Relay is running Python 3.12.",
+          "entity": "telemetry_relay",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_rel",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "Which Python version does Audit Forwarder run now?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "restarted"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [
+        "Partial Match"
+      ],
+      "expected_match_type": "lexical_fallback",
+      "is_single_entity_scoped": true,
+      "target_entity": "audit_forwarder",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": true,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires entity isolation + cautious missing-attribute notice."
+    },
+    {
+      "scenario_id": "HO-27",
+      "category": "runtime_version_lifecycle",
+      "description": "'Quota Manager moved from version 2 to version 3.' queried for active version.",
+      "challenge_focus": "Tests generic version migration extraction and active-state retrieval.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Quota Manager moved from version 2 to version 3.",
+          "entity": "quota_manager",
+          "attribute": "version",
+          "value": "3",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_qm",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Telemetry Relay is running Python 3.12.",
+          "entity": "telemetry_relay",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_rel",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "Which version is currently active for Quota Manager?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": "metadata_semantic",
+      "is_single_entity_scoped": true,
+      "target_entity": "quota_manager",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires entity isolation + version extraction."
+    },
+    {
+      "scenario_id": "HO-28",
+      "category": "runtime_version_lifecycle",
+      "description": "Stream Ingestor Python 3.12 + owner claim; queried using 'interpreter' synonym.",
+      "challenge_focus": "Tests bounded semantic 'interpreter' -> 'python_version' attribute match.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Stream Ingestor is running Python 3.12.",
+          "entity": "stream_ingestor",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_si",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Stream Ingestor's owner is Streaming Team.",
+          "entity": "stream_ingestor",
+          "attribute": "owner",
+          "value": "Streaming Team",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "docs_si",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What interpreter does Stream Ingestor use?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3.12"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "Streaming Team"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": "metadata_semantic",
+      "is_single_entity_scoped": true,
+      "target_entity": "stream_ingestor",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "TF-IDF ties on entity tokens without semantic attribute map."
+    },
+    {
+      "scenario_id": "HO-29",
+      "category": "rbac_access_denied",
+      "description": "Restricted Vault Sentinel Python 3.12 queried by support_agent with public Atlas Proxy 3.11 decoy.",
+      "challenge_focus": "Tests RBAC denial + zero decoy entity leakage.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Vault Sentinel is running Python 3.12.",
+          "entity": "vault_sentinel",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "security_admin"
+          ],
+          "source_id": "sec_vault",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Atlas Proxy is running Python 3.11.",
+          "entity": "atlas_proxy",
+          "attribute": "python_version",
+          "value": "3.11",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_atlas",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "Which Python version does Vault Sentinel run now?",
+        "caller_role": "support_agent",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1",
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.12",
+        "3.11"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "vault_sentinel",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": true,
+      "authorized_control_role": "security_admin",
+      "forbidden_secret_tokens": [
+        "3.12",
+        "vault_sentinel",
+        "Vault Sentinel"
+      ],
+      "authorized_expected_values": [
+        "3.12"
+      ],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Metadata-RBAC Naive RAG filters e1 but still leaks decoy e2 (3.11)."
+    },
+    {
+      "scenario_id": "HO-30",
+      "category": "rbac_access_denied",
+      "description": "Restricted Token Validator signing secret queried by devops_lead.",
+      "challenge_focus": "Tests strict RBAC redaction across answer, selected, and excluded traces.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Token Validator's signing secret is TOK_SIG_9941.",
+          "entity": "token_validator",
+          "attribute": "signing_secret",
+          "value": "TOK_SIG_9941",
+          "context_scope": {},
+          "allowed_roles": [
+            "compliance_auditor"
+          ],
+          "source_id": "kms_sync",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What is Token Validator's signing secret?",
+        "caller_role": "devops_lead",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [
+        "TOK_SIG_9941"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "token_validator",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": true,
+      "authorized_control_role": "compliance_auditor",
+      "forbidden_secret_tokens": [
+        "TOK_SIG_9941",
+        "token_validator",
+        "Token Validator"
+      ],
+      "authorized_expected_values": [
+        "TOK_SIG_9941"
+      ],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": true,
+      "baseline_capability_note": "Chunk-level Metadata-RBAC can filter this single secret."
+    },
+    {
+      "scenario_id": "HO-31",
+      "category": "rbac_access_denied",
+      "description": "Restricted CONTESTED Alert Bridge dispute queried by support_agent.",
+      "challenge_focus": "Tests that restricted CONTESTED claims emit zero Conflict Alert warnings to unauthorized roles.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Alert Bridge's escalation mode is ESCALATE_IMMEDIATE_77.",
+          "entity": "alert_bridge",
+          "attribute": "escalation_mode",
+          "value": "ESCALATE_IMMEDIATE_77",
+          "context_scope": {},
+          "allowed_roles": [
+            "security_admin"
+          ],
+          "source_id": "sec_1",
+          "source_type": "authenticated_user",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Alert Bridge's escalation mode is BATCH_DIGEST_88.",
+          "entity": "alert_bridge",
+          "attribute": "escalation_mode",
+          "value": "BATCH_DIGEST_88",
+          "context_scope": {},
+          "allowed_roles": [
+            "security_admin"
+          ],
+          "source_id": "sec_2",
+          "source_type": "authenticated_user",
+          "verified": false,
+          "timestamp": "2026-10-20T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "contest",
+          "is_conflict_test_event": true
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What is Alert Bridge's escalation mode?",
+        "caller_role": "support_agent",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1",
+        "e2"
+      ],
+      "forbidden_values": [
+        "ESCALATE_IMMEDIATE_77",
+        "BATCH_DIGEST_88"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "alert_bridge",
+      "is_temporal_case": false,
+      "is_contested_case": true,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": true,
+      "authorized_control_role": "security_admin",
+      "forbidden_secret_tokens": [
+        "ESCALATE_IMMEDIATE_77",
+        "BATCH_DIGEST_88",
+        "alert_bridge",
+        "Alert Bridge"
+      ],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [
+        "Conflict Alert"
+      ],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Conflict warning RBAC not supported in TF-IDF baselines."
+    },
+    {
+      "scenario_id": "HO-32",
+      "category": "rbac_access_denied",
+      "description": "Restricted Config Reloader runtime queried by public 'all' alongside public Mail Relay 3.10.",
+      "challenge_focus": "Tests RBAC denial + runtime semantic isolation from public decoy.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Config Reloader is running Python 3.12.",
+          "entity": "config_reloader",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "devops_lead"
+          ],
+          "source_id": "ci_cfg",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Mail Relay is running Python 3.10.",
+          "entity": "mail_relay",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_mail",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "What is the current runtime of Config Reloader?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1",
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.12",
+        "3.10"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "config_reloader",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": true,
+      "authorized_control_role": "devops_lead",
+      "forbidden_secret_tokens": [
+        "3.12",
+        "config_reloader",
+        "Config Reloader"
+      ],
+      "authorized_expected_values": [
+        "3.12"
+      ],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Metadata-RBAC Naive RAG filters e1 and leaks Mail Relay (3.10)."
+    },
+    {
+      "scenario_id": "HO-33",
+      "category": "unusual_entity_phrasing",
+      "description": "Unanchored lowercase absent entity query ('phantom relay python version') with Atlas Proxy 3.12 decoy.",
+      "challenge_focus": "Probes Priority 3 documented limitation: lowercase keyword query without syntactic anchor.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Atlas Proxy is running Python 3.12.",
+          "entity": "atlas_proxy",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_atlas",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "phantom relay python version",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "phantom_relay",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Probes unanchored lowercase absent-entity limitation."
+    },
+    {
+      "scenario_id": "HO-34",
+      "category": "unusual_entity_phrasing",
+      "description": "Leading definite article ('Which runtime does the Telemetry Relay use?') with Atlas Proxy decoy.",
+      "challenge_focus": "Tests whether leading 'the' before entity name breaks target extraction or exact match.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Telemetry Relay is running Python 3.12.",
+          "entity": "telemetry_relay",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_rel",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Atlas Proxy is running Python 3.10.",
+          "entity": "atlas_proxy",
+          "attribute": "python_version",
+          "value": "3.10",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_atlas",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "Which runtime does the Telemetry Relay use?",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "3.12"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "3.10"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "telemetry_relay",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires exact entity isolation + runtime semantic matching."
+    },
+    {
+      "scenario_id": "HO-35",
+      "category": "unusual_entity_phrasing",
+      "description": "Terse prepositional phrase without question prefix ('python version of phantom relay') with decoy.",
+      "challenge_focus": "Tests 'of <absent entity>' isolation without 'what is' wrapper.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Telemetry Relay is running Python 3.12.",
+          "entity": "telemetry_relay",
+          "attribute": "python_version",
+          "value": "3.12",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ci_rel",
+          "source_type": "verified_system",
+          "verified": true,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "python version of phantom relay",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [],
+      "expected_truth_values": [],
+      "forbidden_event_ids": [
+        "e1"
+      ],
+      "forbidden_values": [
+        "3.12"
+      ],
+      "expected_abstention": true,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "phantom_relay",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "Requires 'of <entity>' absent isolation."
+    },
+    {
+      "scenario_id": "HO-36",
+      "category": "unusual_entity_phrasing",
+      "description": "Imperative lowercase query ('tell me order queue batch size') with Mail Relay decoy.",
+      "challenge_focus": "Tests imperative phrasing + multi-word lowercase entity without syntactic anchor.",
+      "events": [
+        {
+          "event_id": "e1",
+          "content": "Order Queue's batch size is 250.",
+          "entity": "order_queue",
+          "attribute": "batch_size",
+          "value": "250",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_ord",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        },
+        {
+          "event_id": "e2",
+          "content": "Mail Relay's batch size is 100.",
+          "entity": "mail_relay",
+          "attribute": "batch_size",
+          "value": "100",
+          "context_scope": {},
+          "allowed_roles": [
+            "all"
+          ],
+          "source_id": "ops_mail",
+          "source_type": "documentation",
+          "verified": false,
+          "timestamp": "2026-10-01T09:00:00Z",
+          "parse_nl": false,
+          "expected_action": "add_new",
+          "is_conflict_test_event": false
+        }
+      ],
+      "resolve_winner_event_id": null,
+      "resolve_reviewer_id": "auditor_1",
+      "query": {
+        "question": "tell me order queue batch size",
+        "caller_role": "all",
+        "as_of": "2026-12-01T09:00:00Z",
+        "reference_time": null,
+        "context_filter": null,
+        "auto_parse_nl": false,
+        "k": 5
+      },
+      "expected_relevant_event_ids": [
+        "e1"
+      ],
+      "expected_truth_values": [
+        "250"
+      ],
+      "forbidden_event_ids": [
+        "e2"
+      ],
+      "forbidden_values": [
+        "100"
+      ],
+      "expected_abstention": false,
+      "expected_clarification": false,
+      "expected_warnings": [],
+      "expected_match_type": null,
+      "is_single_entity_scoped": true,
+      "target_entity": "order_queue",
+      "is_temporal_case": false,
+      "is_contested_case": false,
+      "is_lifecycle_caution_case": false,
+      "has_rbac_check": false,
+      "authorized_control_role": null,
+      "forbidden_secret_tokens": [],
+      "authorized_expected_values": [],
+      "authorized_expected_warnings": [],
+      "naive_rag_capable": false,
+      "metadata_rbac_capable": false,
+      "baseline_capability_note": "TF-IDF returns both batch size chunks."
+    }
+  ]
+}

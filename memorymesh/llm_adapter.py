@@ -19,6 +19,12 @@ import requests
 
 from memorymesh.config import Settings, get_settings
 from memorymesh.models import MemoryNode, MemoryStatus
+from memorymesh.nl_parser import (
+    _LEAD_ACTOR_PREFIX,
+    _resolve_subject_entity,
+    extract_nl_claim,
+    extract_nl_claims,
+)
 
 
 class LLMAdapter:
@@ -32,7 +38,7 @@ class LLMAdapter:
         """Return currently active provider: 'gemini', 'openai', or 'local'."""
         return self.settings.active_provider()
 
-    def extract_claim(self, text: str) -> dict[str, Any]:
+    def extract_claim(self, text: str, context_entity: Optional[str] = None) -> dict[str, Any]:
         """
         Convert a raw English sentence into a structured claim:
         {
@@ -52,7 +58,20 @@ class LLMAdapter:
             if openai_result is not None:
                 return openai_result
 
-        return self._extract_locally(text)
+        return self._extract_locally(text, context_entity=context_entity)
+
+    def extract_claim_details(
+        self,
+        text: str,
+        context_entity: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Return rich structured claim + migration/temporal/historical metadata locally."""
+        extracted = extract_nl_claim(text, context_entity=context_entity)
+        return extracted.model_dump()
+
+    def extract_claim_sequence(self, statements: list[str]) -> list[dict[str, Any]]:
+        """Extract rich related claims across an ordered sequence of statements."""
+        return [item.model_dump() for item in extract_nl_claims(statements)]
 
     def synthesize_answer(
         self,
@@ -134,7 +153,7 @@ class LLMAdapter:
     # ------------------------------------------------------------------
     # Local Deterministic Extractor (Works 100% Offline)
     # ------------------------------------------------------------------
-    def _extract_locally(self, text: str) -> dict[str, Any]:
+    def _extract_locally(self, text: str, context_entity: Optional[str] = None) -> dict[str, Any]:
         """
         Rule-based claim parser for common engineering & enterprise facts.
         Example: "Server A migrated to Python 3.12 in prod"
@@ -155,15 +174,79 @@ class LLMAdapter:
         # Remove trailing environment qualifier for cleaner value extraction
         text_no_env = re.sub(r"\s+in\s+(prod|production|staging|dev|development)\b", "", cleaned, flags=re.I).strip()
 
-        # Pattern 1: "<Entity> uses/migrated to/upgraded to/runs/runs on/switched to/targets Python <version>"
+        # Pattern 0: "<Actor?> migrated/upgraded/moved/switched <Entity> from Python <old> to Python <new>"
+        # or intransitive/passive "<Entity> (has/was)? migrated/switched from Python <old> to Python <new>"
+        py_mig_match = re.match(
+            rf"^{_LEAD_ACTOR_PREFIX}?(?:have\s+|has\s+)?(?:migrated|upgraded|moved|switched|transitioned)\s+"
+            r"(?P<ent>.+?)\s+from\s+python\s+(?P<old>[\d.]+)\s+to\s+(?:python\s+)?(?P<val>[\d.]+)$",
+            text_no_env,
+            flags=re.I,
+        ) or re.match(
+            r"^(?P<ent>.+?)\s+(?:(?:has|have|was|were)\s+)?(?:migrated|upgraded|moved|switched|transitioned)\s+"
+            r"from\s+python\s+(?P<old>[\d.]+)\s+to\s+(?:python\s+)?(?P<val>[\d.]+)$",
+            text_no_env,
+            flags=re.I,
+        )
+        if py_mig_match:
+            ent_slug, _, _, _ = _resolve_subject_entity(py_mig_match.group("ent"), context_entity)
+            return {
+                "entity": ent_slug,
+                "attribute": "python_version",
+                "value": py_mig_match.group("val"),
+                "context_scope": context_scope,
+            }
+
+        # Pattern 0a2: "<Actor?> moved/migrated/upgraded <Entity> from version <old> to version <new>"
+        ver_mig_match = re.match(
+            rf"^{_LEAD_ACTOR_PREFIX}?(?:have\s+|has\s+)?(?:migrated|upgraded|moved|switched|updated|transitioned)\s+"
+            r"(?P<ent>.+?)\s+from\s+(?:version\s+|v)(?P<old>[A-Za-z0-9._-]+)\s+to\s+(?:version\s+|v)?(?P<val>[A-Za-z0-9._-]+)$",
+            text_no_env,
+            flags=re.I,
+        ) or re.match(
+            r"^(?P<ent>.+?)\s+(?:(?:has|have|was|were)\s+)?(?:migrated|upgraded|moved|switched|updated|transitioned)\s+"
+            r"from\s+(?:version\s+|v)(?P<old>[A-Za-z0-9._-]+)\s+to\s+(?:version\s+|v)?(?P<val>[A-Za-z0-9._-]+)$",
+            text_no_env,
+            flags=re.I,
+        )
+        if ver_mig_match:
+            ent_slug, _, _, _ = _resolve_subject_entity(ver_mig_match.group("ent"), context_entity)
+            return {
+                "entity": ent_slug,
+                "attribute": "version",
+                "value": ver_mig_match.group("val").strip(),
+                "context_scope": context_scope,
+            }
+
+        # Pattern 0b: "<Actor> migrated/upgraded/moved/switched <Entity> to Python <val>"
+        py_lead_match = re.match(
+            rf"^{_LEAD_ACTOR_PREFIX}(?:have\s+|has\s+)?(?:migrated|upgraded|moved|switched)\s+"
+            r"(?P<ent>.+?)\s+to\s+python\s+(?P<val>[\d.]+)$",
+            text_no_env,
+            flags=re.I,
+        )
+        if py_lead_match:
+            ent_slug, _, _, _ = _resolve_subject_entity(py_lead_match.group("ent"), context_entity)
+            return {
+                "entity": ent_slug,
+                "attribute": "python_version",
+                "value": py_lead_match.group("val"),
+                "context_scope": context_scope,
+            }
+
+        # Pattern 1: "<Entity> uses/is now running/migrated to/upgraded to/runs/still used/targets Python <version>"
         py_match = re.match(
-            r"^(?P<ent>.+?)\s+(?:uses|migrated to|upgraded to|runs on|runs|switched to|targets)\s+python\s+(?P<val>[\d.]+)$",
+            r"^(?P<ent>.+?)\s+(?:"
+            r"(?:is|are|was|were)\s+(?:(?:now|still)\s+)?(?:running(?:\s+on)?|using)"
+            r"|now\s+(?:runs(?:\s+on)?|uses)|uses|used|used to (?:use|run)|still\s+(?:uses|used|runs|ran)"
+            r"|migrated to|upgraded to|moved to|runs on|runs|ran|switched to|targets"
+            r")\s+python\s+(?P<val>[\d.]+)$",
             text_no_env,
             flags=re.I,
         )
         if py_match:
+            ent_slug, _, _, _ = _resolve_subject_entity(py_match.group("ent"), context_entity)
             return {
-                "entity": self._slug(py_match.group("ent")),
+                "entity": ent_slug,
                 "attribute": "python_version",
                 "value": py_match.group("val"),
                 "context_scope": context_scope,
@@ -180,6 +263,22 @@ class LLMAdapter:
                 "entity": self._slug(possessive_match.group("ent")),
                 "attribute": self._slug(possessive_match.group("attr")),
                 "value": possessive_match.group("val").strip(),
+                "context_scope": context_scope,
+            }
+
+        # Pattern 2b: Passive lifecycle event "<Entity> was/has been/is upgraded|updated|migrated|..."
+        lifecycle_match = re.match(
+            r"^(?P<ent>[A-Za-z0-9_ -]+?)\s+(?:was|has been|is)\s+"
+            r"(?P<ev>upgraded|updated|migrated|restarted|deployed|patched|deprecated)$",
+            text_no_env,
+            flags=re.I,
+        )
+        if lifecycle_match:
+            ent_slug, _, _, _ = _resolve_subject_entity(lifecycle_match.group("ent"), context_entity)
+            return {
+                "entity": ent_slug,
+                "attribute": "state",
+                "value": lifecycle_match.group("ev").strip().lower(),
                 "context_scope": context_scope,
             }
 

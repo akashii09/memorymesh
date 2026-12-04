@@ -16,13 +16,18 @@ from datetime import datetime
 from enum import Enum
 import re
 import time
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
 from memorymesh.llm_adapter import LLMAdapter
 from memorymesh.models import MemoryNode, MemoryStatus, utc_now
-from memorymesh.nl_parser import parse_context_scope, parse_temporal_expression
+from memorymesh.nl_parser import (
+    _slug as nl_slug,
+    parse_context_scope,
+    parse_temporal_expression,
+    strip_temporal_and_context_clauses,
+)
 from memorymesh.store import MemoryGraphStore
 
 _STOP_WORDS = frozenset(
@@ -62,6 +67,41 @@ _STOP_WORDS = frozenset(
 
 NEEDS_REVIEW_PENALTY = 0.85
 
+# Bounded, explainable concept-to-attribute mappings (never maps generic 'upgrade' to python_version)
+_SEMANTIC_CONCEPT_TO_ATTRS: dict[str, frozenset[str]] = {
+    "runtime": frozenset({"python_version", "base_runtime", "runtime"}),
+    "interpreter": frozenset({"python_version", "base_runtime", "runtime"}),
+    "language": frozenset({"python_version", "runtime"}),
+    "python": frozenset({"python_version", "base_runtime", "runtime"}),
+    "version": frozenset({"version", "python_version", "api_version"}),
+    "release": frozenset({"version", "api_version", "release"}),
+}
+
+_LIFECYCLE_FALLBACK_VALUES = frozenset(
+    {"upgraded", "updated", "migrated", "restarted", "deployed", "patched"}
+)
+
+_BROAD_MULTI_ENTITY_RE = re.compile(
+    r"\b(all|every|which\s+(?:services|servers|systems|nodes|accounts|endpoints|apis)|"
+    r"list|across|compare|multiple|both|services|servers)\b",
+    flags=re.I,
+)
+
+_GENERIC_ENTITY_NOUNS = frozenset(
+    {"service", "services", "server", "servers", "system", "systems", "node", "nodes", "version", "runtime"}
+)
+
+_NON_PROPERTY_QUERY_TOKENS = frozenset(
+    {
+        "tell", "about", "info", "information", "details", "detail", "describe",
+        "show", "give", "summary", "check", "current", "currently", "now", "active",
+        "use", "uses", "used", "using", "run", "runs", "ran", "running", "have", "has", "had",
+        "did", "was", "were", "been", "being", "will", "would", "could", "should", "can", "please",
+        "previously", "earlier", "formerly", "originally", "historically", "before", "past", "prior",
+        "still", "yet", "recently", "presently", "ago",
+    }
+)
+
 
 class ExclusionReason(str, Enum):
     """Machine-readable reason why a candidate memory was excluded from selection."""
@@ -83,6 +123,8 @@ class ScoredMemory(BaseModel):
     text_score: float
     context_bonus: float
     recency_score: float
+    match_type: Literal["exact_lexical", "metadata_semantic", "lexical_fallback"] = "exact_lexical"
+    match_explanation: Optional[str] = None
     warning: Optional[str] = None
 
 
@@ -129,8 +171,9 @@ class MemoryRetriever:
 
     @staticmethod
     def _tokenize(text: str) -> set[str]:
-        """Extract normalized keyword tokens, splitting snake_case and punctuation."""
-        raw_tokens = re.findall(r"[a-z0-9]+", text.lower().replace("_", " "))
+        """Extract normalized keyword tokens, splitting snake_case and stripping possessive 's."""
+        cleaned = re.sub(r"(?:'s|’s)\b", "", text.lower().replace("_", " "))
+        raw_tokens = re.findall(r"[a-z0-9]+", cleaned)
         return {t for t in raw_tokens if t and t not in _STOP_WORDS}
 
     @staticmethod
@@ -146,6 +189,159 @@ class MemoryRetriever:
             return False
         return bool(
             re.search(rf"(?<![a-z0-9]){re.escape(entity_phrase)}(?![a-z0-9])", question_norm)
+        )
+
+    @classmethod
+    def _extract_query_target_entity(cls, question: str) -> Optional[str]:
+        """
+        Extract an explicitly named singular target entity slug from common query shapes
+        so absent/restricted/historical entities never fall back to another entity's claim.
+        Returns None for broad multi-entity or unscoped keyword queries.
+        """
+        if _BROAD_MULTI_ENTITY_RE.search(question):
+            return None
+
+        cleaned = strip_temporal_and_context_clauses(question).strip().rstrip("?!.")
+        patterns = (
+            r"\b(?:does|did|do)\s+(?P<ent>[A-Za-z0-9][A-Za-z0-9 _-]{0,50}?)\s+"
+            r"(?:use|uses|used|run|runs|ran|have|has|had|require|requires|support|supports|target|targets)\b",
+            r"^(?:what|which)\s+(?:is|was|are)\s+(?P<ent>[A-Za-z0-9][A-Za-z0-9 _-]{0,50}?)(?:'s|’s)\b",
+            r"(?P<ent>[A-Za-z0-9][A-Za-z0-9 _-]{0,50}?)(?:'s|’s)\s+[A-Za-z0-9 _-]{1,40}$",
+            r"\b(?:of|for|on)\s+(?:the\s+)?(?P<ent>[A-Za-z0-9][A-Za-z0-9 _-]{0,50}?)$",
+            r"^(?:what|which)\s+(?:is|was)\s+(?P<ent>[A-Z][A-Za-z0-9_-]*(?:\s+[A-Z0-9][A-Za-z0-9_-]*)*)\s+"
+            r"(?:phone|runtime|python|version|status|freeze|tier|token|limit|host|mode|policy|sla|rate|address)\b",
+            r"^(?:(?:tell|show|give)\s+me\s+|get\s+|check\s+)?(?P<ent>[A-Za-z0-9][A-Za-z0-9 _-]{0,50}?)\s+"
+            r"(?:python\s+version|base\s+runtime|runtime|version|batch\s+size|tls\s+policy|rate\s+limit|failover\s+region|signing\s+secret)$",
+        )
+        for pat in patterns:
+            m = re.search(pat, cleaned, flags=re.I if "A-Z" not in pat else 0)
+            if not m:
+                continue
+            raw_ent = m.group("ent").strip()
+            # Strip trailing temporal adverbs that may appear before end of clause
+            raw_ent = re.sub(r"\b(?:currently|now|today)\b$", "", raw_ent, flags=re.I).strip()
+            slug = nl_slug(raw_ent)
+            if not slug or slug == "unknown":
+                continue
+            tokens = cls._tokenize(slug)
+            if not tokens or tokens.issubset(_GENERIC_ENTITY_NOUNS):
+                continue
+            return slug
+        return None
+
+    @classmethod
+    def _matches_target_entity(cls, target_entity_slug: str, node: MemoryNode) -> bool:
+        """
+        Check whether `node.entity` matches `target_entity_slug`.
+        Requires all non-generic tokens of `target_entity_slug` to appear in `node.entity`,
+        preserving partial-entity ambiguity checks (e.g., 'gateway' -> 'payment_gateway')
+        while blocking unrelated entities (e.g., 'gateway_service' never matches 'server_a').
+        """
+        target_tokens = cls._tokenize(target_entity_slug)
+        node_tokens = cls._tokenize(node.entity)
+        if not target_tokens or not node_tokens:
+            return False
+        distinguishing = target_tokens - _GENERIC_ENTITY_NOUNS
+        required = distinguishing if distinguishing else target_tokens
+        return required.issubset(node_tokens)
+
+    @classmethod
+    def _score_relevance_details(
+        cls,
+        question: str,
+        query_tokens: set[str],
+        node: MemoryNode,
+        *,
+        exact_entity_hit: bool,
+        is_broad_query: bool = False,
+    ) -> tuple[float, Literal["exact_lexical", "metadata_semantic", "lexical_fallback"], Optional[str], Optional[str]]:
+        """
+        Evaluate explainable lexical + bounded semantic attribute relevance.
+        Returns `(text_score, match_type, match_explanation, cautious_warning)`.
+        """
+        direct_score = cls._text_relevance(query_tokens, node)
+        node_tokens = (
+            cls._tokenize(node.content)
+            | cls._tokenize(node.entity)
+            | cls._tokenize(node.attribute)
+            | cls._tokenize(node.value)
+        )
+        asked_concepts = {t for t in query_tokens if t in _SEMANTIC_CONCEPT_TO_ATTRS}
+        attr_lower = node.attribute.lower()
+        attr_tokens = cls._tokenize(node.attribute)
+        matched_concepts = [
+            tok for tok in sorted(asked_concepts) if attr_lower in _SEMANTIC_CONCEPT_TO_ATTRS[tok]
+        ]
+        entity_overlap = exact_entity_hit or bool(query_tokens & cls._tokenize(node.entity))
+        has_current_cue = bool(re.search(r"\b(current|currently|now|active|right now)\b", question, flags=re.I))
+
+        if matched_concepts:
+            if not is_broad_query and not entity_overlap:
+                distinguishing_subject = (
+                    (query_tokens - asked_concepts) - _NON_PROPERTY_QUERY_TOKENS - _GENERIC_ENTITY_NOUNS
+                )
+                if distinguishing_subject and not (distinguishing_subject & node_tokens):
+                    return 0.0, "exact_lexical", None, None
+
+            has_non_lexical_concept = any(c not in attr_tokens for c in matched_concepts)
+            bonus = 0.25 if has_non_lexical_concept else (0.08 if has_current_cue and node.status == MemoryStatus.ACTIVE else 0.0)
+            base = direct_score if direct_score > 0.0 else (0.55 if entity_overlap else 0.0)
+            if base == 0.0:
+                return 0.0, "exact_lexical", None, None
+            final_text = round(min(1.0, base + bonus), 4)
+            if has_non_lexical_concept:
+                return (
+                    final_text,
+                    "metadata_semantic",
+                    f"Matched entity '{node.entity}' and semantic concept '{matched_concepts[0]}' -> attribute '{node.attribute}'.",
+                    None,
+                )
+            if has_current_cue and node.status == MemoryStatus.ACTIVE:
+                return (
+                    final_text,
+                    "metadata_semantic",
+                    f"Matched entity '{node.entity}', attribute '{node.attribute}', and active current-state cue.",
+                    None,
+                )
+            return (
+                final_text,
+                "exact_lexical",
+                f"Direct lexical/structural match on '{node.entity}.{node.attribute}'.",
+                None,
+            )
+
+        if asked_concepts and not (asked_concepts & node_tokens):
+            if (
+                entity_overlap
+                and direct_score > 0.0
+                and attr_lower == "state"
+                and node.value.strip().lower() in _LIFECYCLE_FALLBACK_VALUES
+            ):
+                asked_fmt = ", ".join(sorted(asked_concepts))
+                fallback_score = round(min(0.45, direct_score), 4)
+                return (
+                    fallback_score,
+                    "lexical_fallback",
+                    f"Fallback on '{node.entity}' lifecycle event ('{node.content}'); requested attribute ({asked_fmt}) is not specified.",
+                    f"Partial Match (Not Specified): Retrieved '{node.entity}' record ('{node.content}'), which does not specify {asked_fmt}.",
+                )
+            return 0.0, "exact_lexical", None, None
+
+        if direct_score == 0.0:
+            return 0.0, "exact_lexical", None, None
+
+        entity_tokens = cls._tokenize(node.entity)
+        meaningful_non_ent_q = (query_tokens - entity_tokens) - _NON_PROPERTY_QUERY_TOKENS
+        if meaningful_non_ent_q:
+            non_entity_node_tokens = node_tokens - entity_tokens
+            if not (meaningful_non_ent_q & non_entity_node_tokens):
+                return 0.0, "exact_lexical", None, None
+
+        return (
+            direct_score,
+            "exact_lexical",
+            f"Direct lexical/structural match on '{node.entity}.{node.attribute}'.",
+            None,
         )
 
     @classmethod
@@ -388,6 +584,10 @@ class MemoryRetriever:
         contested_topics: set[str] = set()
         accessible_active_keys: set[tuple[str, str]] = set()
 
+        question_norm = self._normalize_phrase(question)
+        is_broad_query = bool(_BROAD_MULTI_ENTITY_RE.search(question))
+        fallback_warnings_by_id: dict[str, str] = {}
+
         for node in self.store.get_all_nodes():
             # Gate 1: RBAC FIRST (never inspect or leak unauthorized metadata/content)
             if not node.is_accessible_to(caller_role):
@@ -493,8 +693,15 @@ class MemoryRetriever:
                 )
                 continue
 
-            # Gate 5: Lexical / structural relevance gate + composite scoring
-            text_score = self._text_relevance(query_tokens, node)
+            # Gate 5: Lexical / structural / cautious semantic relevance gate + composite scoring
+            exact_entity_hit = self._matches_exact_entity(question_norm, node)
+            text_score, match_type, match_explanation, partial_warning = self._score_relevance_details(
+                question,
+                query_tokens,
+                node,
+                exact_entity_hit=exact_entity_hit,
+                is_broad_query=is_broad_query,
+            )
             if text_score == 0.0:
                 excluded.append(
                     ExcludedMemory(
@@ -502,7 +709,7 @@ class MemoryRetriever:
                         summary=node.content,
                         status=node.status.value,
                         reason=ExclusionReason.LOW_RELEVANCE,
-                        detail="No keyword overlap with the query.",
+                        detail="No keyword or semantic attribute overlap with the query.",
                     )
                 )
                 continue
@@ -522,6 +729,8 @@ class MemoryRetriever:
                 node_warning = (
                     f"NEEDS_REVIEW ({node.id}): {node.decision_reason or 'Upstream dependency changed.'}"
                 )
+            if partial_warning:
+                fallback_warnings_by_id[node.id] = partial_warning
 
             scored_candidates.append(
                 ScoredMemory(
@@ -530,20 +739,39 @@ class MemoryRetriever:
                     text_score=text_score,
                     context_bonus=ctx_bonus,
                     recency_score=recency,
+                    match_type=match_type,
+                    match_explanation=match_explanation,
                     warning=node_warning,
                 )
             )
 
-        # Entity-aware prioritization: when the query names specific entity phrase(s),
-        # exclude memories belonging to unrelated entities that only share generic keywords.
-        question_norm = self._normalize_phrase(question)
-        exact_entity_candidates = [
-            s for s in scored_candidates if self._matches_exact_entity(question_norm, s.node)
-        ]
-        if exact_entity_candidates:
-            exact_ids = {s.node.id for s in exact_entity_candidates}
+        # Strict Entity Isolation:
+        # 1) If any authorized node (including historical/contested/rejected) matches an exact
+        #    entity phrase in the query, restrict strictly to those exact entities.
+        exact_authorized_entities = {
+            n.entity.lower()
+            for n in [*(s.node for s in scored_candidates), *safe_excluded_nodes]
+            if self._matches_exact_entity(question_norm, n)
+        }
+        if len(exact_authorized_entities) > 1:
+            norm_phrases = {e: self._normalize_phrase(e) for e in exact_authorized_entities}
+            exact_authorized_entities = {
+                e
+                for e, phrase in norm_phrases.items()
+                if not any(
+                    other_e != e
+                    and len(other_phrase) > len(phrase)
+                    and re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", other_phrase)
+                    for other_e, other_phrase in norm_phrases.items()
+                )
+            }
+        exact_entity_candidates: list[ScoredMemory] = []
+        if exact_authorized_entities:
+            exact_entity_candidates = [
+                s for s in scored_candidates if s.node.entity.lower() in exact_authorized_entities
+            ]
             for s in scored_candidates:
-                if s.node.id not in exact_ids:
+                if s.node.entity.lower() not in exact_authorized_entities:
                     excluded.append(
                         ExcludedMemory(
                             node_id=s.node.id,
@@ -557,6 +785,53 @@ class MemoryRetriever:
                         )
                     )
             scored_candidates = exact_entity_candidates
+        elif not is_broad_query:
+            # 2) Even if the requested entity has zero accessible nodes (absent/access-denied),
+            #    never fall back to another entity's claim just because generic keywords overlap.
+            target_entity = self._extract_query_target_entity(question)
+            if target_entity is not None:
+                matched_target: list[ScoredMemory] = []
+                for s in scored_candidates:
+                    if self._matches_target_entity(target_entity, s.node):
+                        matched_target.append(s)
+                    else:
+                        excluded.append(
+                            ExcludedMemory(
+                                node_id=s.node.id,
+                                summary=s.node.content,
+                                status=s.node.status.value,
+                                reason=ExclusionReason.LOW_RELEVANCE,
+                                detail=(
+                                    f"Entity '{s.node.entity}' does not match the specific entity "
+                                    "requested in the query."
+                                ),
+                            )
+                        )
+                scored_candidates = matched_target
+
+        # If an entity already has genuine exact/semantic matches, drop cautious lexical_fallback items
+        entities_with_direct_match = {
+            s.node.entity.lower()
+            for s in scored_candidates
+            if s.match_type != "lexical_fallback"
+        }
+        if entities_with_direct_match:
+            filtered_candidates: list[ScoredMemory] = []
+            for s in scored_candidates:
+                if s.match_type == "lexical_fallback" and s.node.entity.lower() in entities_with_direct_match:
+                    fallback_warnings_by_id.pop(s.node.id, None)
+                    excluded.append(
+                        ExcludedMemory(
+                            node_id=s.node.id,
+                            summary=s.node.content,
+                            status=s.node.status.value,
+                            reason=ExclusionReason.LOW_RELEVANCE,
+                            detail="Superseded in ranking by direct attribute match for the same entity.",
+                        )
+                    )
+                else:
+                    filtered_candidates.append(s)
+            scored_candidates = filtered_candidates
 
         # Rank descending by final_score, breaking ties by confidence then updated_at
         scored_candidates.sort(
@@ -572,10 +847,15 @@ class MemoryRetriever:
             )
 
         review_warnings: list[str] = []
+        partial_warnings: list[str] = []
         for item in selected:
             if item.warning:
                 warnings.append(item.warning)
                 review_warnings.append(item.warning)
+            if item.node.id in fallback_warnings_by_id:
+                p_warn = fallback_warnings_by_id[item.node.id]
+                warnings.append(p_warn)
+                partial_warnings.append(p_warn)
 
         if not exact_entity_candidates and selected:
             ambiguity_warning = self._detect_ambiguous_entities(question, query_tokens, selected)
@@ -633,10 +913,15 @@ class MemoryRetriever:
                     review_warnings=review_warnings,
                 )
 
-            # Guarantee NEEDS_REVIEW warnings remain attached to the final answer text
+            # Guarantee NEEDS_REVIEW and cautious Partial Match warnings remain attached to the final answer text
             if review_warnings and "NEEDS_REVIEW" not in answer:
                 warning_block = "\n".join(f"Review Warning: {w}" for w in review_warnings)
                 answer = f"{answer}\n\n{warning_block}"
+
+            if partial_warnings:
+                missing_partial = [p for p in partial_warnings if p not in answer]
+                if missing_partial:
+                    answer = f"{answer}\n\n" + "\n".join(missing_partial)
 
             if historical_notices:
                 missing_hist = [h for h in historical_notices if h not in answer]

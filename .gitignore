@@ -17,6 +17,7 @@ env/
 *.sqlite3
 benchmark_results.json
 benchmark_results.csv
+benchmarks/reports/heldout_benchmark_report.json
 
 # OS files
 .DS_Store

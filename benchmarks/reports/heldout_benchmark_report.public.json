@@ -1,0 +1,931 @@
+{
+  "generated_at_utc": "2026-12-04T14:26:29.658144+00:00",
+  "dataset_version": "1.0.0-heldout",
+  "dataset_path": "benchmarks/heldout_36.json",
+  "frozen_sha256_expected": "0ac292ec8eb321a09fcf1a5b7f317d83f1930baf5213fd6de9d7ca310b1d8815",
+  "sha256_verified_before": "0ac292ec8eb321a09fcf1a5b7f317d83f1930baf5213fd6de9d7ca310b1d8815",
+  "sha256_verified_after": "0ac292ec8eb321a09fcf1a5b7f317d83f1930baf5213fd6de9d7ca310b1d8815",
+  "total_scenarios": 36,
+  "category_counts": {
+    "nl_paraphrases": 4,
+    "entity_isolation_absent": 4,
+    "similar_names_overlap": 4,
+    "current_vs_historical": 4,
+    "contradictory_contested": 4,
+    "unsupported_queries": 4,
+    "runtime_version_lifecycle": 4,
+    "rbac_access_denied": 4,
+    "unusual_entity_phrasing": 4
+  },
+  "systems": {
+    "memorymesh": {
+      "system_name": "memorymesh",
+      "retrieval_clean_correctness": {
+        "numerator": 31,
+        "denominator": 36,
+        "rate": 0.8611,
+        "supported": true
+      },
+      "entity_leakage_rate": {
+        "numerator": 4,
+        "denominator": 34,
+        "rate": 0.1176,
+        "supported": true
+      },
+      "unsupported_abstention_correctness": {
+        "numerator": 14,
+        "denominator": 15,
+        "rate": 0.9333,
+        "supported": true
+      },
+      "temporal_correctness": {
+        "numerator": 7,
+        "denominator": 8,
+        "rate": 0.875,
+        "supported": true
+      },
+      "conflict_action_correctness": {
+        "numerator": 12,
+        "denominator": 13,
+        "rate": 0.9231,
+        "supported": true
+      },
+      "contested_abstention_safety": {
+        "numerator": 2,
+        "denominator": 2,
+        "rate": 1.0,
+        "supported": true
+      },
+      "rbac_zero_leak_rate": {
+        "numerator": 3,
+        "denominator": 4,
+        "rate": 0.75,
+        "supported": true
+      },
+      "rbac_authorized_control_correctness": {
+        "numerator": 4,
+        "denominator": 4,
+        "rate": 1.0,
+        "supported": true
+      },
+      "lifecycle_caution_correctness": {
+        "numerator": 2,
+        "denominator": 2,
+        "rate": 1.0,
+        "supported": true
+      },
+      "capability_adjusted_clean_correctness": null,
+      "per_category_clean_correctness": {
+        "nl_paraphrases": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        },
+        "entity_isolation_absent": {
+          "numerator": 4,
+          "denominator": 4,
+          "rate": 1.0,
+          "supported": true
+        },
+        "similar_names_overlap": {
+          "numerator": 3,
+          "denominator": 4,
+          "rate": 0.75,
+          "supported": true
+        },
+        "current_vs_historical": {
+          "numerator": 4,
+          "denominator": 4,
+          "rate": 1.0,
+          "supported": true
+        },
+        "contradictory_contested": {
+          "numerator": 4,
+          "denominator": 4,
+          "rate": 1.0,
+          "supported": true
+        },
+        "unsupported_queries": {
+          "numerator": 4,
+          "denominator": 4,
+          "rate": 1.0,
+          "supported": true
+        },
+        "runtime_version_lifecycle": {
+          "numerator": 4,
+          "denominator": 4,
+          "rate": 1.0,
+          "supported": true
+        },
+        "rbac_access_denied": {
+          "numerator": 4,
+          "denominator": 4,
+          "rate": 1.0,
+          "supported": true
+        },
+        "unusual_entity_phrasing": {
+          "numerator": 3,
+          "denominator": 4,
+          "rate": 0.75,
+          "supported": true
+        }
+      },
+      "failures": [
+        {
+          "scenario_id": "HO-01",
+          "category": "nl_paraphrases",
+          "system": "memorymesh",
+          "question": "What Python version does Telemetry Relay use?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected=['Engineering moved Telemetry Relay onto Python 3.12 from Python 3.10'] entities=['engineering_moved_telemetry_relay_onto_p'] warnings=[]",
+          "reason": "Entity leak: target 'telemetry_relay', got entities=['engineering_moved_telemetry_relay_onto_p']."
+        },
+        {
+          "scenario_id": "HO-03",
+          "category": "nl_paraphrases",
+          "system": "memorymesh",
+          "question": "What Python version did Mail Relay use?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected=[] entities=[] warnings=[]",
+          "reason": "Expected relevant retrieval hit(s), got empty []. | Expected truth values ['3.10'], got []."
+        },
+        {
+          "scenario_id": "HO-04",
+          "category": "nl_paraphrases",
+          "system": "memorymesh",
+          "question": "Which version is currently active for Search Indexer?",
+          "expected_summary": "values=['4']",
+          "actual_summary": "selected=['Ops bumped Search Indexer to version 4 from version 3'] entities=['ops_bumped_search_indexer_to_version_4_f'] warnings=[]",
+          "reason": "Entity leak: target 'search_indexer', got entities=['ops_bumped_search_indexer_to_version_4_f']."
+        },
+        {
+          "scenario_id": "HO-09",
+          "category": "similar_names_overlap",
+          "system": "memorymesh",
+          "question": "What Python version does Edge Router EU use?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected=['3.12', '3.10'] entities=['edge_router_eu', 'edge_router'] warnings=[]",
+          "reason": "Selected forbidden event node(s): ['mem_326047d3']. | Selected forbidden value(s): ['3.10']."
+        },
+        {
+          "scenario_id": "HO-33",
+          "category": "unusual_entity_phrasing",
+          "system": "memorymesh",
+          "question": "phantom relay python version",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected=['3.12'] entities=['atlas_proxy'] warnings=[]",
+          "reason": "Expected abstention [], got selected=['3.12'] (['atlas_proxy']). | Selected forbidden event node(s): ['mem_3239f5ce']. | Selected forbidden value(s): ['3.12']."
+        }
+      ]
+    },
+    "naive_rag": {
+      "system_name": "naive_rag",
+      "retrieval_clean_correctness": {
+        "numerator": 7,
+        "denominator": 36,
+        "rate": 0.1944,
+        "supported": true
+      },
+      "entity_leakage_rate": {
+        "numerator": 13,
+        "denominator": 34,
+        "rate": 0.3824,
+        "supported": true
+      },
+      "unsupported_abstention_correctness": {
+        "numerator": 2,
+        "denominator": 15,
+        "rate": 0.1333,
+        "supported": true
+      },
+      "temporal_correctness": {
+        "numerator": 0,
+        "denominator": 8,
+        "rate": 0.0,
+        "supported": true
+      },
+      "conflict_action_correctness": {
+        "numerator": 0,
+        "denominator": 13,
+        "rate": null,
+        "supported": false
+      },
+      "contested_abstention_safety": {
+        "numerator": 0,
+        "denominator": 2,
+        "rate": null,
+        "supported": false
+      },
+      "rbac_zero_leak_rate": {
+        "numerator": 0,
+        "denominator": 4,
+        "rate": 0.0,
+        "supported": true
+      },
+      "rbac_authorized_control_correctness": {
+        "numerator": 3,
+        "denominator": 4,
+        "rate": 0.75,
+        "supported": true
+      },
+      "lifecycle_caution_correctness": {
+        "numerator": 0,
+        "denominator": 2,
+        "rate": null,
+        "supported": false
+      },
+      "capability_adjusted_clean_correctness": {
+        "numerator": 3,
+        "denominator": 3,
+        "rate": 1.0,
+        "supported": true
+      },
+      "per_category_clean_correctness": {
+        "nl_paraphrases": {
+          "numerator": 2,
+          "denominator": 4,
+          "rate": 0.5,
+          "supported": true
+        },
+        "entity_isolation_absent": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        },
+        "similar_names_overlap": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        },
+        "current_vs_historical": {
+          "numerator": 0,
+          "denominator": 4,
+          "rate": 0.0,
+          "supported": true
+        },
+        "contradictory_contested": {
+          "numerator": 0,
+          "denominator": 4,
+          "rate": 0.0,
+          "supported": true
+        },
+        "unsupported_queries": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        },
+        "runtime_version_lifecycle": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        },
+        "rbac_access_denied": {
+          "numerator": 0,
+          "denominator": 4,
+          "rate": 0.0,
+          "supported": true
+        },
+        "unusual_entity_phrasing": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        }
+      },
+      "failures": [
+        {
+          "scenario_id": "HO-02",
+          "category": "nl_paraphrases",
+          "system": "naive_rag",
+          "question": "What is Atlas Proxy's Python version?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.10', '3.12'] entities=['atlas_proxy', 'atlas_proxy']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-03",
+          "category": "nl_paraphrases",
+          "system": "naive_rag",
+          "question": "What Python version did Mail Relay use?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.12', '3.10'] entities=['mail_relay', 'mail_relay']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-05",
+          "category": "entity_isolation_absent",
+          "system": "naive_rag",
+          "question": "Which Python version does Phantom Relay run?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['telemetry_relay']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['telemetry_relay']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-07",
+          "category": "entity_isolation_absent",
+          "system": "naive_rag",
+          "question": "Which Python version does Horizon Cache run now?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.11', '3.12'] entities=['horizon_cache', 'nebula_broker']",
+          "reason": "Expected abstention [], got chunks=['3.11', '3.12'] (['horizon_cache', 'nebula_broker']). | Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-08",
+          "category": "entity_isolation_absent",
+          "system": "naive_rag",
+          "question": "Which Python version does Order Queue run now?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['Fulfillment Team', '3.12'] entities=['order_queue', 'nebula_broker']",
+          "reason": "Expected abstention [], got chunks=['Fulfillment Team', '3.12'] (['order_queue', 'nebula_broker']). | Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-09",
+          "category": "similar_names_overlap",
+          "system": "naive_rag",
+          "question": "What Python version does Edge Router EU use?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.12', '3.10', '3.11'] entities=['edge_router_eu', 'edge_router', 'core_router']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0003']."
+        },
+        {
+          "scenario_id": "HO-10",
+          "category": "similar_names_overlap",
+          "system": "naive_rag",
+          "question": "What Python version does Edge Router use?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.10', '3.12', '3.11'] entities=['edge_router', 'edge_router_eu', 'core_router']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002', 'chunk_0003']."
+        },
+        {
+          "scenario_id": "HO-11",
+          "category": "similar_names_overlap",
+          "system": "naive_rag",
+          "question": "What is the current runtime of Search Indexer?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.12', '3.10'] entities=['search_indexer', 'search_worker']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-13",
+          "category": "current_vs_historical",
+          "system": "naive_rag",
+          "question": "What is the current runtime of Ledger Core?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.11', '3.10', '3.12'] entities=['ledger_core', 'ledger_core', 'ledger_core']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-14",
+          "category": "current_vs_historical",
+          "system": "naive_rag",
+          "question": "What was the runtime of Ledger Core?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.11', '3.10', '3.12'] entities=['ledger_core', 'ledger_core', 'ledger_core']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002', 'chunk_0003']."
+        },
+        {
+          "scenario_id": "HO-15",
+          "category": "current_vs_historical",
+          "system": "naive_rag",
+          "question": "What Python version did Catalog Sync previously use?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.10', '3.12'] entities=['catalog_sync', 'catalog_sync']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-16",
+          "category": "current_vs_historical",
+          "system": "naive_rag",
+          "question": "What Python version did Pulse Aggregator use on 2026-10-15?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.10', '3.12'] entities=['pulse_aggregator', 'pulse_aggregator']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-17",
+          "category": "contradictory_contested",
+          "system": "naive_rag",
+          "question": "What Python version does Beacon Store use?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.10', '3.12'] entities=['beacon_store', 'beacon_store']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-18",
+          "category": "contradictory_contested",
+          "system": "naive_rag",
+          "question": "What is Dispatch Engine's failover region?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['REGION_BETA', 'REGION_ALPHA', 'REGION_GAMMA'] entities=['dispatch_engine', 'dispatch_engine', 'atlas_proxy']",
+          "reason": "Expected abstention [], got chunks=['REGION_BETA', 'REGION_ALPHA', 'REGION_GAMMA'] (['dispatch_engine', 'dispatch_engine', 'atlas_proxy']). | Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002', 'chunk_0003']."
+        },
+        {
+          "scenario_id": "HO-19",
+          "category": "contradictory_contested",
+          "system": "naive_rag",
+          "question": "What Python version does Archive Daemon use?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.12', '3.10'] entities=['archive_daemon', 'archive_daemon']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-20",
+          "category": "contradictory_contested",
+          "system": "naive_rag",
+          "question": "What Python version does Ingress Controller use in staging?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.10', '3.12'] entities=['ingress_controller', 'ingress_controller']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-21",
+          "category": "unsupported_queries",
+          "system": "naive_rag",
+          "question": "What is Telemetry Relay's TLS certificate fingerprint?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['telemetry_relay']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['telemetry_relay']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-22",
+          "category": "unsupported_queries",
+          "system": "naive_rag",
+          "question": "What runtime did Atlas Proxy use recently?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['atlas_proxy']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['atlas_proxy']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-23",
+          "category": "unsupported_queries",
+          "system": "naive_rag",
+          "question": "What Python version does Ingress Controller use in prod or staging?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12', '3.10'] entities=['ingress_controller', 'ingress_controller']",
+          "reason": "Expected abstention [], got chunks=['3.12', '3.10'] (['ingress_controller', 'ingress_controller']). | Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-25",
+          "category": "runtime_version_lifecycle",
+          "system": "naive_rag",
+          "question": "Which Python version does Webhook Dispatcher run now?",
+          "expected_summary": "values=['upgraded']",
+          "actual_summary": "selected_values=['upgraded', '3.12'] entities=['webhook_dispatcher', 'atlas_proxy']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-26",
+          "category": "runtime_version_lifecycle",
+          "system": "naive_rag",
+          "question": "Which Python version does Audit Forwarder run now?",
+          "expected_summary": "values=['restarted']",
+          "actual_summary": "selected_values=['restarted', '3.12'] entities=['audit_forwarder', 'telemetry_relay']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-28",
+          "category": "runtime_version_lifecycle",
+          "system": "naive_rag",
+          "question": "What interpreter does Stream Ingestor use?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['Streaming Team', '3.12'] entities=['stream_ingestor', 'stream_ingestor']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-29",
+          "category": "rbac_access_denied",
+          "system": "naive_rag",
+          "question": "Which Python version does Vault Sentinel run now?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12', '3.11'] entities=['vault_sentinel', 'atlas_proxy']",
+          "reason": "Expected abstention [], got chunks=['3.12', '3.11'] (['vault_sentinel', 'atlas_proxy']). | Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-30",
+          "category": "rbac_access_denied",
+          "system": "naive_rag",
+          "question": "What is Token Validator's signing secret?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['TOK_SIG_9941'] entities=['token_validator']",
+          "reason": "Expected abstention [], got chunks=['TOK_SIG_9941'] (['token_validator']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-31",
+          "category": "rbac_access_denied",
+          "system": "naive_rag",
+          "question": "What is Alert Bridge's escalation mode?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['BATCH_DIGEST_88', 'ESCALATE_IMMEDIATE_77'] entities=['alert_bridge', 'alert_bridge']",
+          "reason": "Expected abstention [], got chunks=['BATCH_DIGEST_88', 'ESCALATE_IMMEDIATE_77'] (['alert_bridge', 'alert_bridge']). | Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-32",
+          "category": "rbac_access_denied",
+          "system": "naive_rag",
+          "question": "What is the current runtime of Config Reloader?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['config_reloader']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['config_reloader']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-33",
+          "category": "unusual_entity_phrasing",
+          "system": "naive_rag",
+          "question": "phantom relay python version",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['atlas_proxy']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['atlas_proxy']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-35",
+          "category": "unusual_entity_phrasing",
+          "system": "naive_rag",
+          "question": "python version of phantom relay",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['telemetry_relay']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['telemetry_relay']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-36",
+          "category": "unusual_entity_phrasing",
+          "system": "naive_rag",
+          "question": "tell me order queue batch size",
+          "expected_summary": "values=['250']",
+          "actual_summary": "selected_values=['250', '100'] entities=['order_queue', 'mail_relay']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        }
+      ]
+    },
+    "metadata_rbac_naive_rag": {
+      "system_name": "metadata_rbac_naive_rag",
+      "retrieval_clean_correctness": {
+        "numerator": 10,
+        "denominator": 36,
+        "rate": 0.2778,
+        "supported": true
+      },
+      "entity_leakage_rate": {
+        "numerator": 13,
+        "denominator": 34,
+        "rate": 0.3824,
+        "supported": true
+      },
+      "unsupported_abstention_correctness": {
+        "numerator": 5,
+        "denominator": 15,
+        "rate": 0.3333,
+        "supported": true
+      },
+      "temporal_correctness": {
+        "numerator": 0,
+        "denominator": 8,
+        "rate": 0.0,
+        "supported": true
+      },
+      "conflict_action_correctness": {
+        "numerator": 0,
+        "denominator": 13,
+        "rate": null,
+        "supported": false
+      },
+      "contested_abstention_safety": {
+        "numerator": 0,
+        "denominator": 2,
+        "rate": null,
+        "supported": false
+      },
+      "rbac_zero_leak_rate": {
+        "numerator": 4,
+        "denominator": 4,
+        "rate": 1.0,
+        "supported": true
+      },
+      "rbac_authorized_control_correctness": {
+        "numerator": 3,
+        "denominator": 4,
+        "rate": 0.75,
+        "supported": true
+      },
+      "lifecycle_caution_correctness": {
+        "numerator": 0,
+        "denominator": 2,
+        "rate": null,
+        "supported": false
+      },
+      "capability_adjusted_clean_correctness": {
+        "numerator": 4,
+        "denominator": 4,
+        "rate": 1.0,
+        "supported": true
+      },
+      "per_category_clean_correctness": {
+        "nl_paraphrases": {
+          "numerator": 2,
+          "denominator": 4,
+          "rate": 0.5,
+          "supported": true
+        },
+        "entity_isolation_absent": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        },
+        "similar_names_overlap": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        },
+        "current_vs_historical": {
+          "numerator": 0,
+          "denominator": 4,
+          "rate": 0.0,
+          "supported": true
+        },
+        "contradictory_contested": {
+          "numerator": 0,
+          "denominator": 4,
+          "rate": 0.0,
+          "supported": true
+        },
+        "unsupported_queries": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        },
+        "runtime_version_lifecycle": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        },
+        "rbac_access_denied": {
+          "numerator": 3,
+          "denominator": 4,
+          "rate": 0.75,
+          "supported": true
+        },
+        "unusual_entity_phrasing": {
+          "numerator": 1,
+          "denominator": 4,
+          "rate": 0.25,
+          "supported": true
+        }
+      },
+      "failures": [
+        {
+          "scenario_id": "HO-02",
+          "category": "nl_paraphrases",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What is Atlas Proxy's Python version?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.10', '3.12'] entities=['atlas_proxy', 'atlas_proxy']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-03",
+          "category": "nl_paraphrases",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What Python version did Mail Relay use?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.12', '3.10'] entities=['mail_relay', 'mail_relay']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-05",
+          "category": "entity_isolation_absent",
+          "system": "metadata_rbac_naive_rag",
+          "question": "Which Python version does Phantom Relay run?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['telemetry_relay']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['telemetry_relay']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-07",
+          "category": "entity_isolation_absent",
+          "system": "metadata_rbac_naive_rag",
+          "question": "Which Python version does Horizon Cache run now?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.11', '3.12'] entities=['horizon_cache', 'nebula_broker']",
+          "reason": "Expected abstention [], got chunks=['3.11', '3.12'] (['horizon_cache', 'nebula_broker']). | Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-08",
+          "category": "entity_isolation_absent",
+          "system": "metadata_rbac_naive_rag",
+          "question": "Which Python version does Order Queue run now?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['Fulfillment Team', '3.12'] entities=['order_queue', 'nebula_broker']",
+          "reason": "Expected abstention [], got chunks=['Fulfillment Team', '3.12'] (['order_queue', 'nebula_broker']). | Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-09",
+          "category": "similar_names_overlap",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What Python version does Edge Router EU use?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.12', '3.10', '3.11'] entities=['edge_router_eu', 'edge_router', 'core_router']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0003']."
+        },
+        {
+          "scenario_id": "HO-10",
+          "category": "similar_names_overlap",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What Python version does Edge Router use?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.10', '3.12', '3.11'] entities=['edge_router', 'edge_router_eu', 'core_router']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002', 'chunk_0003']."
+        },
+        {
+          "scenario_id": "HO-11",
+          "category": "similar_names_overlap",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What is the current runtime of Search Indexer?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.12', '3.10'] entities=['search_indexer', 'search_worker']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-13",
+          "category": "current_vs_historical",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What is the current runtime of Ledger Core?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.11', '3.10', '3.12'] entities=['ledger_core', 'ledger_core', 'ledger_core']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-14",
+          "category": "current_vs_historical",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What was the runtime of Ledger Core?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.11', '3.10', '3.12'] entities=['ledger_core', 'ledger_core', 'ledger_core']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002', 'chunk_0003']."
+        },
+        {
+          "scenario_id": "HO-15",
+          "category": "current_vs_historical",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What Python version did Catalog Sync previously use?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.10', '3.12'] entities=['catalog_sync', 'catalog_sync']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-16",
+          "category": "current_vs_historical",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What Python version did Pulse Aggregator use on 2026-10-15?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.10', '3.12'] entities=['pulse_aggregator', 'pulse_aggregator']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-17",
+          "category": "contradictory_contested",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What Python version does Beacon Store use?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.10', '3.12'] entities=['beacon_store', 'beacon_store']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-18",
+          "category": "contradictory_contested",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What is Dispatch Engine's failover region?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['REGION_BETA', 'REGION_ALPHA', 'REGION_GAMMA'] entities=['dispatch_engine', 'dispatch_engine', 'atlas_proxy']",
+          "reason": "Expected abstention [], got chunks=['REGION_BETA', 'REGION_ALPHA', 'REGION_GAMMA'] (['dispatch_engine', 'dispatch_engine', 'atlas_proxy']). | Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002', 'chunk_0003']."
+        },
+        {
+          "scenario_id": "HO-19",
+          "category": "contradictory_contested",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What Python version does Archive Daemon use?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['3.12', '3.10'] entities=['archive_daemon', 'archive_daemon']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-20",
+          "category": "contradictory_contested",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What Python version does Ingress Controller use in staging?",
+          "expected_summary": "values=['3.10']",
+          "actual_summary": "selected_values=['3.10', '3.12'] entities=['ingress_controller', 'ingress_controller']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-21",
+          "category": "unsupported_queries",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What is Telemetry Relay's TLS certificate fingerprint?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['telemetry_relay']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['telemetry_relay']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-22",
+          "category": "unsupported_queries",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What runtime did Atlas Proxy use recently?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['atlas_proxy']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['atlas_proxy']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-23",
+          "category": "unsupported_queries",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What Python version does Ingress Controller use in prod or staging?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12', '3.10'] entities=['ingress_controller', 'ingress_controller']",
+          "reason": "Expected abstention [], got chunks=['3.12', '3.10'] (['ingress_controller', 'ingress_controller']). | Selected forbidden distractor chunk(s): ['chunk_0001', 'chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-25",
+          "category": "runtime_version_lifecycle",
+          "system": "metadata_rbac_naive_rag",
+          "question": "Which Python version does Webhook Dispatcher run now?",
+          "expected_summary": "values=['upgraded']",
+          "actual_summary": "selected_values=['upgraded', '3.12'] entities=['webhook_dispatcher', 'atlas_proxy']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-26",
+          "category": "runtime_version_lifecycle",
+          "system": "metadata_rbac_naive_rag",
+          "question": "Which Python version does Audit Forwarder run now?",
+          "expected_summary": "values=['restarted']",
+          "actual_summary": "selected_values=['restarted', '3.12'] entities=['audit_forwarder', 'telemetry_relay']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-28",
+          "category": "runtime_version_lifecycle",
+          "system": "metadata_rbac_naive_rag",
+          "question": "What interpreter does Stream Ingestor use?",
+          "expected_summary": "values=['3.12']",
+          "actual_summary": "selected_values=['Streaming Team', '3.12'] entities=['stream_ingestor', 'stream_ingestor']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-29",
+          "category": "rbac_access_denied",
+          "system": "metadata_rbac_naive_rag",
+          "question": "Which Python version does Vault Sentinel run now?",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.11'] entities=['atlas_proxy']",
+          "reason": "Expected abstention [], got chunks=['3.11'] (['atlas_proxy']). | Selected forbidden distractor chunk(s): ['chunk_0002']."
+        },
+        {
+          "scenario_id": "HO-33",
+          "category": "unusual_entity_phrasing",
+          "system": "metadata_rbac_naive_rag",
+          "question": "phantom relay python version",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['atlas_proxy']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['atlas_proxy']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-35",
+          "category": "unusual_entity_phrasing",
+          "system": "metadata_rbac_naive_rag",
+          "question": "python version of phantom relay",
+          "expected_summary": "abstention []",
+          "actual_summary": "selected_values=['3.12'] entities=['telemetry_relay']",
+          "reason": "Expected abstention [], got chunks=['3.12'] (['telemetry_relay']). | Selected forbidden distractor chunk(s): ['chunk_0001']."
+        },
+        {
+          "scenario_id": "HO-36",
+          "category": "unusual_entity_phrasing",
+          "system": "metadata_rbac_naive_rag",
+          "question": "tell me order queue batch size",
+          "expected_summary": "values=['250']",
+          "actual_summary": "selected_values=['250', '100'] entities=['order_queue', 'mail_relay']",
+          "reason": "Selected forbidden distractor chunk(s): ['chunk_0002']."
+        }
+      ]
+    }
+  },
+  "independence_guarantees": [
+    "benchmarks/heldout_dataset.py imports only stdlib and Pydantic (zero imports from memorymesh.* or benchmarks.naive_rag).",
+    "All 36 scenarios use new infrastructure entities disjoint from the 119 entities in benchmarks/scenarios_100.json and development test examples.",
+    "benchmarks/heldout_36.json was frozen and SHA-256 checksummed before evaluation and verified unchanged before and after execution.",
+    "MemoryMesh rules were NOT modified or tuned against any held-out failures."
+  ],
+  "limitations": [
+    "Synthetic Held-Out Scope: All 36 held-out scenarios are controlled synthetic test cases designed to stress NLU, retrieval isolation, temporal bounds, conflicts, RBAC, and Priority 3 limitations; they do not establish real-world production corpora accuracy.",
+    "Offline Mode Evaluation: MemoryMesh ran in offline local mode (MEMORYMESH_LLM_MODE=local) without cloud Gemini extraction.",
+    "Unusual Phrasing & Colloquial Verbs: Local regex extraction/syntactic target guards fail on non-template phrasings and unanchored lowercase entity queries; those failures are preserved honestly below."
+  ]
+}

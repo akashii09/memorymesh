@@ -1435,7 +1435,7 @@
         if (sourceIdEl) sourceIdEl.value = "ci_webhook";
         if (sourceTypeEl) sourceTypeEl.value = role === "admin" ? "verified_system" : (canDocs ? "documentation" : "chat_claim");
         if (rolesEl) rolesEl.value = "all";
-        if (scopeEl) scopeEl.value = '{"env":"prod"}';
+        if (scopeEl) scopeEl.value = "";
         if (depsEl) depsEl.value = "";
         if (flagsEl) flagsEl.value = role === "admin" ? "verified" : "normal";
         if (parseNlEl) parseNlEl.checked = false;
@@ -1560,8 +1560,15 @@
       const entityAttr = [node.entity, node.attribute].filter(Boolean).join(".") || "-";
       const rolesText = Array.isArray(node.allowed_roles) ? node.allowed_roles.join(", ") : "-";
       const confText = node.confidence !== undefined && node.confidence !== null ? Number(node.confidence).toFixed(2) : "-";
-      const notes = Array.isArray(data.notes) ? data.notes : (data.explanation ? [data.explanation] : []);
-      const affected = Array.isArray(data.affected_node_ids) ? data.affected_node_ids : [];
+      const notes = Array.isArray(data.notes)
+        ? data.notes
+        : [
+            ...(data.explanation ? [data.explanation] : []),
+            ...(Array.isArray(data.cascade_alerts) ? data.cascade_alerts : []),
+          ];
+      const affected = Array.isArray(data.affected_node_ids)
+        ? data.affected_node_ids
+        : (Array.isArray(data.affected_nodes) ? data.affected_nodes.map(n => n && n.id).filter(Boolean) : []);
       return `
         <div class="decision-card">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -1704,9 +1711,14 @@
           .map(w => `<div class="warning-box">${escapeHtml(w)}</div>`).join("");
 
         const EXCLUSION_LABELS = {
+          access_denied: "RBAC Denied",
           rbac_denied: "RBAC Denied",
+          historical_outdated: "Historical / Outdated",
           historical_superseded: "Historical / Superseded",
+          not_yet_valid: "Not Yet Valid",
+          rejected_low_authority: "Rejected (Low Authority)",
           rejected: "Rejected Claim",
+          contested_conflict: "Contested Conflict",
           needs_review: "Needs Review",
           context_mismatch: "Context Scope Mismatch",
           time_travel_future: "Created After as_of",
@@ -2005,6 +2017,7 @@
           entity: entitySlug,
           attribute: "failover_region",
           value: "us-east-1",
+          context_scope: {},
           source_id: "demo_runbook_old",
           source_type: "authenticated_user",
           allowed_roles: ["all"],
@@ -2023,6 +2036,7 @@
           entity: entitySlug,
           attribute: "failover_region",
           value: "eu-west-1",
+          context_scope: {},
           source_id: "demo_ops_new",
           source_type: "authenticated_user",
           allowed_roles: ["all"],
@@ -3180,6 +3194,10 @@
 
           const base = await post({
             content: "Gateway Service uses Python 3.10.",
+            entity: "gateway_service",
+            attribute: "python_version",
+            value: "3.10",
+            context_scope: {},
             source_id: "ops_wiki",
             source_type: "documentation",
             allowed_roles: ["all"],
@@ -3187,6 +3205,10 @@
           });
           await post({
             content: "Auth Sidecar's base runtime is python:3.10-slim.",
+            entity: "auth_sidecar",
+            attribute: "base_runtime",
+            value: "python:3.10-slim",
+            context_scope: {},
             source_id: "build_svc",
             source_type: "verified_system",
             verified: true,
@@ -3196,6 +3218,10 @@
           });
           await post({
             content: "Gateway Service migrated to Python 3.12.",
+            entity: "gateway_service",
+            attribute: "python_version",
+            value: "3.12",
+            context_scope: {},
             source_id: "ci_webhook",
             source_type: "verified_system",
             verified: true,
@@ -3204,6 +3230,10 @@
           });
           await post({
             content: "Account 9901's freeze status is HOLD_FRAUD.",
+            entity: "account_9901",
+            attribute: "freeze_status",
+            value: "HOLD_FRAUD",
+            context_scope: {},
             source_id: "auditor_alpha",
             source_type: "authenticated_user",
             allowed_roles: ["compliance_auditor"],
@@ -3211,6 +3241,10 @@
           });
           await post({
             content: "Account 9901's freeze status is CLEAR_NORMAL.",
+            entity: "account_9901",
+            attribute: "freeze_status",
+            value: "CLEAR_NORMAL",
+            context_scope: {},
             source_id: "auditor_beta",
             source_type: "authenticated_user",
             allowed_roles: ["compliance_auditor"],
@@ -3221,7 +3255,16 @@
           statusMsg = "Guided demo data already loaded; views refreshed and query re-run.";
         }
 
-        document.getElementById("qText").value = "What is Auth Sidecar's base runtime?";
+        const qTextEl = document.getElementById("qText");
+        const qScopeEl = document.getElementById("qScope");
+        const qAsOfEl = document.getElementById("qAsOf");
+        const qAutoParseEl = document.getElementById("qAutoParseNl");
+        const qRefTimeEl = document.getElementById("qRefTime");
+        if (qTextEl) qTextEl.value = "What is Auth Sidecar's base runtime?";
+        if (qScopeEl) qScopeEl.value = "";
+        if (qAsOfEl) qAsOfEl.value = "";
+        if (qAutoParseEl) qAutoParseEl.checked = false;
+        if (qRefTimeEl) qRefTimeEl.value = "";
         await refreshAll();
         await submitQuery();
         setStatus("refreshStatus", "ok", statusMsg);

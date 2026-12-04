@@ -697,3 +697,358 @@ vm.runInContext(process.argv[1], ctx);
     )
     assert proc.returncode == 0, f"Conflict UI JS test failed:\nSTDOUT:{proc.stdout}\nSTDERR:{proc.stderr}"
     assert "CONFLICT_UI_WORKFLOW_PASSED" in proc.stdout
+
+
+def test_contested_possessive_query_does_not_match_unrelated_entity_and_structured_ingest_skips_llm(
+    tmp_path, monkeypatch
+):
+    """Verify 's tokenization does not return Auth Sidecar for Account 9901 and structured ingest skips extract_claim."""
+    from memorymesh.llm_adapter import LLMAdapter
+
+    db_file = tmp_path / "possessive_and_structured.db"
+    app = create_app(db_path=str(db_file), llm_mode="local")
+
+    def fail_extract(_self, _text: str):
+        raise AssertionError("extract_claim must not run when entity, attribute, value, and context_scope are supplied")
+
+    monkeypatch.setattr(LLMAdapter, "extract_claim", fail_extract)
+
+    with TestClient(app) as client:
+        base = client.post(
+            "/ingest",
+            json={
+                "content": "Gateway Service uses Python 3.10.",
+                "entity": "gateway_service",
+                "attribute": "python_version",
+                "value": "3.10",
+                "context_scope": {},
+                "source_id": "ops_wiki",
+                "source_type": "documentation",
+                "allowed_roles": ["all"],
+                "caller_role": "admin",
+            },
+        )
+        assert base.status_code == 200
+        base_id = base.json()["primary_node"]["id"]
+
+        sidecar = client.post(
+            "/ingest",
+            json={
+                "content": "Auth Sidecar's base runtime is python:3.10-slim.",
+                "entity": "auth_sidecar",
+                "attribute": "base_runtime",
+                "value": "python:3.10-slim",
+                "context_scope": {},
+                "source_id": "build_svc",
+                "source_type": "verified_system",
+                "verified": True,
+                "allowed_roles": ["all"],
+                "depends_on_ids": [base_id],
+                "caller_role": "admin",
+            },
+        )
+        assert sidecar.status_code == 200
+
+        upgrade = client.post(
+            "/ingest",
+            json={
+                "content": "Gateway Service migrated to Python 3.12.",
+                "entity": "gateway_service",
+                "attribute": "python_version",
+                "value": "3.12",
+                "context_scope": {},
+                "source_id": "ci_webhook",
+                "source_type": "verified_system",
+                "verified": True,
+                "allowed_roles": ["all"],
+                "caller_role": "admin",
+            },
+        )
+        assert upgrade.status_code == 200
+        assert upgrade.json()["action"] == "supersede"
+
+        c1 = client.post(
+            "/ingest",
+            json={
+                "content": "Account 9901's freeze status is HOLD_FRAUD.",
+                "entity": "account_9901",
+                "attribute": "freeze_status",
+                "value": "HOLD_FRAUD",
+                "context_scope": {},
+                "source_id": "auditor_alpha",
+                "source_type": "authenticated_user",
+                "allowed_roles": ["compliance_auditor"],
+                "caller_role": "admin",
+            },
+        )
+        c2 = client.post(
+            "/ingest",
+            json={
+                "content": "Account 9901's freeze status is CLEAR_NORMAL.",
+                "entity": "account_9901",
+                "attribute": "freeze_status",
+                "value": "CLEAR_NORMAL",
+                "context_scope": {},
+                "source_id": "auditor_beta",
+                "source_type": "authenticated_user",
+                "allowed_roles": ["compliance_auditor"],
+                "caller_role": "admin",
+            },
+        )
+        assert c1.status_code == 200
+        assert c2.status_code == 200
+        assert c2.json()["action"] == "contest"
+
+        q_contested = client.post(
+            "/query",
+            json={
+                "question": "What is Account 9901's freeze status?",
+                "caller_role": "compliance_auditor",
+                "k": 5,
+            },
+        )
+        assert q_contested.status_code == 200
+        q_body = q_contested.json()
+        assert q_body["selected_memories"] == []
+        assert any("Conflict Alert" in w for w in q_body["warnings"])
+        assert not any("NEEDS_REVIEW" in w for w in q_body["warnings"])
+        assert sum(1 for e in q_body["excluded_memories"] if e["reason"] == "contested_conflict") == 2
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js required for real-backend E2E UI test")
+def test_real_backend_e2e_conflict_demos_ui_js(tmp_path):
+    """Execute actual dashboard JS against live FastAPI TestClient for both demo flows and UI decision rendering."""
+    import json
+
+    db_file = tmp_path / "e2e_real_ui.db"
+    app = create_app(db_path=str(db_file), llm_mode="local")
+
+    with TestClient(app) as client:
+        html_res = client.get("/")
+        assert html_res.status_code == 200
+        script_match = re.search(r"<script>([\s\S]*)</script>", html_res.text)
+        assert script_match is not None
+        dashboard_js = script_match.group(1)
+
+        node_harness = r"""
+const assert = require("assert");
+const fs = require("fs");
+const vm = require("vm");
+
+function readLineSync() {
+  const bytes = [];
+  const buf = Buffer.alloc(1);
+  while (true) {
+    const n = fs.readSync(0, buf, 0, 1, null);
+    if (n === 0) break;
+    if (buf[0] === 10) break;
+    bytes.push(buf[0]);
+  }
+  return Buffer.from(bytes).toString("utf8");
+}
+
+async function liveTestClientFetch(url, opts = {}) {
+  const method = (opts.method || "GET").toUpperCase();
+  const body = opts.body || null;
+  fs.writeSync(1, "__RPC__" + JSON.stringify({ url, method, body }) + "\n");
+  const respLine = readLineSync();
+  const parsed = JSON.parse(respLine);
+  return {
+    ok: parsed.status >= 200 && parsed.status < 300,
+    status: parsed.status,
+    text: async () => parsed.text,
+  };
+}
+
+function makeEl(id, initialValue = "") {
+  const classes = new Set();
+  const listeners = {};
+  const attrs = {};
+  return {
+    id,
+    value: initialValue,
+    checked: false,
+    disabled: false,
+    textContent: "",
+    innerHTML: "",
+    style: { display: "" },
+    classList: {
+      add: (...c) => c.forEach((x) => classes.add(x)),
+      remove: (...c) => c.forEach((x) => classes.delete(x)),
+      contains: (c) => classes.has(c),
+    },
+    setAttribute: (k, v) => { attrs[k] = String(v); },
+    getAttribute: (k) => attrs[k] ?? null,
+    addEventListener: (ev, fn) => {
+      (listeners[ev] = listeners[ev] || []).push(fn);
+    },
+    trigger: async (ev) => {
+      for (const fn of (listeners[ev] || [])) await fn();
+    },
+  };
+}
+
+const defaults = {
+  globalRole: "all",
+  resWinnerId: "",
+  resReviewerId: "auditor_1",
+  qText: "What Python version does Gateway Service use?",
+  qScope: "",
+  qAsOf: "",
+  qK: "5",
+  qRefTime: "",
+  ingContent: "Payment Gateway uses Python 3.10.",
+  ingSourceId: "ops_wiki",
+  ingSourceType: "documentation",
+  ingRoles: "all",
+  ingScope: "",
+  ingDeps: "",
+  ingFlags: "normal",
+  ingRefTime: "",
+  auditActionFilter: "all",
+  auditDateFilter: "",
+  auditNodeIdFilter: "",
+  auditSearchInput: "",
+};
+const elements = {};
+for (const [k, v] of Object.entries(defaults)) elements[k] = makeEl(k, v);
+
+const ctx = vm.createContext({
+  document: { getElementById: (id) => elements[id] || (elements[id] = makeEl(id)) },
+  fetch: liveTestClientFetch,
+  alert: () => {},
+  encodeURIComponent,
+  JSON,
+  Number,
+  String,
+  Array,
+  Object,
+  Date,
+  Math,
+  Promise,
+  Error,
+  setTimeout,
+});
+vm.runInContext(process.argv[1], ctx);
+
+(async () => {
+  await new Promise((r) => setTimeout(r, 30));
+
+  // Flow A: Primary Final-Video Flow (Run Live Demo -> Account 9901 RBAC/Conflict -> 403 -> 200 -> Query)
+  elements.qAsOf.value = "2020-01-01T00:00:00Z";
+  await ctx.runGuidedDemo();
+  assert.strictEqual(elements.qAsOf.value, "");
+  assert.ok(elements.refreshStatus.textContent.includes("Guided demo completed (5 claims ingested)"));
+  assert.strictEqual(elements.navGraphBadge.textContent, "3");
+  assert.strictEqual(elements.navConflictBadge.textContent, "0");
+  assert.ok(elements.queryWarnings.innerHTML.includes("NEEDS_REVIEW"));
+
+  // Under 'all', Account 9901 freeze preset returns 0 selected & RBAC Denied label with no secret leak
+  ctx.applyQueryPreset("freeze");
+  await elements.queryBtn.trigger("click");
+  assert.ok(elements.querySelected.innerHTML.includes("No selected memories returned"));
+  assert.ok(elements.queryExcluded.innerHTML.includes("RBAC Denied"));
+  assert.ok(!elements.queryAnswer.innerHTML.includes("HOLD_FRAUD"));
+
+  // Switch to compliance_auditor -> conflict badge jumps to 1; pre-resolution query must NOT select Auth Sidecar
+  elements.globalRole.value = "compliance_auditor";
+  await elements.globalRole.trigger("change");
+  assert.strictEqual(elements.navGraphBadge.textContent, "5");
+  assert.strictEqual(elements.navConflictBadge.textContent, "1");
+  assert.ok(elements.conflictQueue.innerHTML.includes("HOLD_FRAUD"));
+  assert.ok(elements.conflictQueue.innerHTML.includes("CLEAR_NORMAL"));
+
+  ctx.applyQueryPreset("freeze");
+  await elements.queryBtn.trigger("click");
+  assert.ok(elements.querySelected.innerHTML.includes("No selected memories returned"));
+  assert.ok(!elements.querySelected.innerHTML.includes("Auth Sidecar"));
+  assert.ok(elements.queryWarnings.innerHTML.includes("Conflict Alert"));
+  assert.ok(elements.queryExcluded.innerHTML.includes("Contested Conflict"));
+
+  // Unauthorized reviewer (unauth_user) returns 403 and preserves conflict
+  elements.resReviewerId.value = "unauth_user";
+  await elements.resolveBtn.trigger("click");
+  assert.strictEqual(elements.resolveStatus.classList.contains("status-err"), true);
+  assert.ok(elements.resolveStatus.textContent.includes("Unknown reviewer"));
+  assert.strictEqual(elements.navConflictBadge.textContent, "1");
+
+  // Authorized reviewer (auditor_1) resolves conflict cleanly
+  const holdClaimId = elements.conflictQueue.innerHTML.match(/selectConflictWinner\('(mem_[a-f0-9]+)'\)/)[1];
+  ctx.selectConflictWinner(holdClaimId);
+  elements.resReviewerId.value = "auditor_1";
+  await elements.resolveBtn.trigger("click");
+  assert.strictEqual(elements.resolveStatus.classList.contains("status-ok"), true);
+  assert.ok(elements.resolveOutput.innerHTML.includes("Decision Explanation:"));
+  assert.strictEqual(elements.navConflictBadge.textContent, "0");
+
+  // Post-resolution query returns winning value and Historical / Outdated exclusion label
+  ctx.applyQueryPreset("freeze");
+  await elements.queryBtn.trigger("click");
+  assert.ok(elements.querySelected.innerHTML.includes("HOLD_FRAUD") || elements.querySelected.innerHTML.includes("CLEAR_NORMAL"));
+  assert.ok(elements.queryExcluded.innerHTML.includes("Historical / Outdated"));
+  assert.ok(!elements.queryWarnings.innerHTML.includes("Conflict Alert"));
+
+  // Flow B: Run Guided Conflict Demo twice against real backend
+  await elements.conflictDemoBtn.trigger("click");
+  assert.ok(elements.resolveStatus.textContent.includes("Guided conflict demo #1 passed all 8 verification steps."));
+  await elements.conflictDemoBtn.trigger("click");
+  assert.ok(elements.resolveStatus.textContent.includes("Guided conflict demo #2 passed all 8 verification steps."));
+
+  // Flow C: Manual Ingest Presets & renderIngestDecision affected_nodes + cascade_alerts
+  elements.globalRole.value = "admin";
+  await elements.globalRole.trigger("change");
+  elements.ingContent.value = "Payment Gateway uses Python 3.10.";
+  elements.ingSourceId.value = "ops_wiki";
+  elements.ingSourceType.value = "documentation";
+  elements.ingScope.value = "";
+  elements.ingFlags.value = "normal";
+  await elements.ingestBtn.trigger("click");
+  assert.ok(elements.ingestStatus.textContent.includes("action: add_new"));
+
+  ctx.applyIngestPreset("runtime_upgrade");
+  assert.strictEqual(elements.ingScope.value, "");
+  await elements.ingestBtn.trigger("click");
+  assert.ok(elements.ingestStatus.textContent.includes("action: supersede"));
+  assert.ok(elements.ingestOutput.innerHTML.includes("Affected Nodes:"));
+
+  ctx.applyIngestPreset("chat_rumor");
+  assert.strictEqual(elements.ingScope.value, "");
+  await elements.ingestBtn.trigger("click");
+  assert.ok(elements.ingestStatus.textContent.includes("action: reject"));
+
+  console.log("REAL_E2E_UI_CONFLICT_PASSED");
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+"""
+
+        proc = subprocess.Popen(
+            ["node", "-e", node_harness, dashboard_js],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+
+        output_lines: list[str] = []
+        while True:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            if line.startswith("__RPC__"):
+                req = json.loads(line[len("__RPC__") :])
+                kwargs = {"content": req["body"], "headers": {"Content-Type": "application/json"}} if req["body"] else {}
+                api_res = client.request(req["method"], req["url"], **kwargs)
+                proc.stdin.write(json.dumps({"status": api_res.status_code, "text": api_res.text}) + "\n")
+                proc.stdin.flush()
+            else:
+                output_lines.append(line)
+
+        proc.stdin.close()
+        stderr = proc.stderr.read()
+        rc = proc.wait(timeout=10.0)
+        stdout = "".join(output_lines)
+        assert rc == 0, f"Real E2E UI test failed:\nSTDOUT:{stdout}\nSTDERR:{stderr}"
+        assert "REAL_E2E_UI_CONFLICT_PASSED" in stdout

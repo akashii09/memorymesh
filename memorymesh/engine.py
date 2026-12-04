@@ -345,6 +345,10 @@ class MemoryEngine:
 
         if parse_nl:
             nl_claim = extract_nl_claim(content, reference_time=reference_time)
+            if entity is None and nl_claim.needs_clarification:
+                raise ValueError(
+                    nl_claim.clarification_reason or "Ambiguous statement requires clarification."
+                )
             if context_scope is None and nl_claim.context.ambiguous:
                 raise ValueError(nl_claim.context.reason)
             if valid_from is None:
