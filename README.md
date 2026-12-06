@@ -75,7 +75,7 @@ Conventional Naive RAG follows a flat `Store → Retrieve → Generate` pipeline
 ```
 
 * **`memorymesh/models.py`**: Pydantic models (`MemoryNode`, `MemoryEdge`, `SourceProvenance`, `SourceAuthority`, `MemoryStatus`, `EdgeType`, `ResolutionAction`, `IngestionResult`).
-* **`memorymesh/config.py`**: `pydantic-settings` configuration loader supporting `MEMORYMESH_LLM_MODE` (`auto`, `local`, `gemini`, `openai`) and `MEMORYMESH_DB_PATH`.
+* **`memorymesh/config.py`**: `pydantic-settings` configuration loader supporting `MEMORYMESH_LLM_MODE` (`auto`, `local`, `gemini`, `openai`), `GEMINI_MODEL` (default `gemini-2.5-flash`), `OPENAI_MODEL` (default `gpt-4o-mini`), and `MEMORYMESH_DB_PATH`.
 * **`memorymesh/store.py`**: Persistent SQLite store (`memory_nodes`, `memory_edges`, `audit_log`) with transaction context management, temporal queries, RBAC-filtered NetworkX export, and RBAC-filtered audit log retrieval.
 * **`memorymesh/llm_adapter.py`**: Hybrid offline deterministic extractor/synthesizer (`_extract_locally()`, supporting migration old/new versions, multi-claim statements, and passive lifecycle events) with optional Gemini (priority 1) and OpenAI (priority 2) REST calls.
 * **`memorymesh/nl_parser.py`**: Deterministic NL temporal, context-scope, migration (`old_value`/`new_value`), multi-claim (`extract_nl_claims`), and anaphoric-clarification parser.
@@ -158,6 +158,8 @@ Every claim is bound to a `SourceProvenance` (`source_id`, `source_type`, `chann
 
 Each node defines `allowed_roles` (default `["all"]`; `"admin"` has universal access; role matching is exact membership without hierarchy).
 
+> **Authentication & Leakage Scope Disclosure:** `caller_role` (used for access policy checks) and `reviewer_id` (used for review-related actions) are **client-supplied demo selectors, not authenticated identities** (MemoryMesh does not implement JWT/OIDC authentication). Policy checks enforce role scoping locally across retrieval, graph, audit, and resolution surfaces, but MemoryMesh **does not claim production-ready authentication or universal zero-leakage** (for example, the frozen independent held-out benchmark recorded `75.0%` / `3/4` RBAC zero-leakage pre-remediation; see Section 13).
+
 * **Retrieval (`POST /query`):** Gate 1 runs before all other checks. Unauthorized nodes produce redacted `ExcludedMemory` records (`node_id="[REDACTED]"`, `summary="[REDACTED - insufficient permissions]"`, `reason="access_denied"`), emit zero secret tokens or conflict warnings, and never reach `LLMAdapter.synthesize_answer()`.
 * **Graph (`GET /graph`):** Uses `store.to_networkx(caller_role)` and `store.get_all_edges(caller_role)` so unauthorized nodes, edges touching any restricted endpoint, and restricted node/edge counts in `stats` are hidden.
 * **Audit (`GET /audit`):** `store.get_audit_log(caller_role)` hides entries referencing inaccessible nodes, hides `ADD_EDGE` entries touching inaccessible endpoints, and scrubs restricted details (`[REDACTED]`) before applying `limit`.
@@ -201,6 +203,11 @@ The Task C dataset (`benchmarks/scenarios_100.json`, verified deterministic from
 ---
 
 ## 13. Actual Benchmark Results
+
+> **Evaluation Separation Notice:** MemoryMesh reports three distinct sets of observations that must **never** be mixed or treated as equivalent evaluations:
+> 1. **Synthetic Development Benchmark (`scenarios_100.json`):** `100.0%` (`100/100` structured; `86/86` supported offline Raw-NL with `14` `NOT_SUPPORTED`) and `0.0%` leakage across its `25` synthetic RBAC scenarios.
+> 2. **Independent Frozen Held-Out Benchmark (`heldout_36.json`):** **`31/36` (`86.1%`)** clean retrieval correctness and **`75.0%` (`3/4`)** RBAC zero-leakage rate in the preserved pre-remediation independent run ([heldout_benchmark_report.md](benchmarks/reports/heldout_benchmark_report.md)).
+> 3. **Post-Hoc Remediation Observation (Non-Independent):** A follow-up check after targeted `retriever.py` fixes observed `33/36` (`3` `nl_paraphrases` extraction failures remaining); this is **not** an independent benchmark score.
 
 Measured directly from [benchmark_report.json](benchmarks/reports/benchmark_report.json) and [benchmark_report.md](benchmarks/reports/benchmark_report.md) (`python3 -m benchmarks.runner --output-dir benchmarks/reports`):
 
@@ -247,9 +254,13 @@ Measured directly from [benchmark_report.json](benchmarks/reports/benchmark_repo
 
 To test generalization beyond development examples, [benchmarks/heldout_36.json](benchmarks/heldout_36.json) (`36` synthetic scenarios across `9` categories using entities disjoint from `scenarios_100.json`, authored with zero `memorymesh.*` imports in [benchmarks/heldout_dataset.py](benchmarks/heldout_dataset.py)) was frozen (`SHA-256: 0ac292ec8eb321a09fcf1a5b7f317d83f1930baf5213fd6de9d7ca310b1d8815`) and evaluated in offline local mode (`MEMORYMESH_LLM_MODE=local`):
 
-* **Original Pre-Remediation Independent Result ([heldout_benchmark_report.md](benchmarks/reports/heldout_benchmark_report.md)):** **`31/36` (`86.1%`)** clean retrieval correctness (vs. `7/36` / `19.4%` raw Standard Naive RAG and `10/36` / `27.8%` raw Metadata-RBAC Naive RAG; `3/3` and `4/4` on those baselines' architectural capable subsets). Original frozen reports ([heldout_benchmark_report.public.json](benchmarks/reports/heldout_benchmark_report.public.json) & [heldout_benchmark_report.md](benchmarks/reports/heldout_benchmark_report.md)) and `heldout_36.json` checksums remain preserved unchanged.
-* **Post-Hoc Remediation Observation:** After three targeted fixes in [retriever.py](memorymesh/retriever.py) (`HO-09` longest exact-entity specificity, `HO-33` unanchored lowercase absent-entity abstention, and `HO-29` omitting restricted `target_entity` from `low_relevance` exclusion detail), a live check scored **`33/36`** (`4/4` on entity isolation, similar names, RBAC access denied, and unusual phrasing; `3` non-tuned `nl_paraphrases` extraction failures remaining). **This post-hoc result is NOT an independent benchmark score.**
-* **Scope Warning:** Both `scenarios_100.json` and `heldout_36.json` are **synthetic and controlled** datasets evaluated offline; **do not present either result as generalized real-world accuracy**.
+* **Original Pre-Remediation Independent Result ([heldout_benchmark_report.md](benchmarks/reports/heldout_benchmark_report.md)):**
+  * **Retrieval Clean Correctness:** **`31/36` (`86.1%`)** (vs. `7/36` / `19.4%` raw Standard Naive RAG and `10/36` / `27.8%` raw Metadata-RBAC Naive RAG; `3/3` and `4/4` on those baselines' architectural capable subsets).
+  * **RBAC Zero-Leakage Rate:** **`75.0%` (`3/4` scenarios)** (vs. `0.0%` / `0/4` Standard Naive RAG and `100.0%` / `4/4` Metadata-RBAC Naive RAG). In `HO-29`, the requested `target_entity` appeared in a `low_relevance` exclusion detail string, demonstrating why MemoryMesh does **not** claim universal zero-leakage.
+  * **Entity Leakage Rate *(lower better)*:** `11.8%` (`4/34`, vs. `38.2%` / `13/34` for both Naive RAG baselines).
+  * Original frozen reports ([heldout_benchmark_report.public.json](benchmarks/reports/heldout_benchmark_report.public.json) & [heldout_benchmark_report.md](benchmarks/reports/heldout_benchmark_report.md)) and `heldout_36.json` checksums remain preserved unchanged.
+* **Post-Hoc Remediation Observation (NOT an Independent Benchmark):** Separate from the frozen `31/36` (`86.1%`) / `75.0%` (`3/4`) independent run above, a post-hoc check after three targeted fixes in [retriever.py](memorymesh/retriever.py) (`HO-09` longest exact-entity specificity, `HO-33` unanchored lowercase absent-entity abstention, and `HO-29` omitting restricted `target_entity` from `low_relevance` exclusion detail) observed `33/36` passing (`3` `nl_paraphrases` extraction failures remaining). **Do not report this post-hoc observation as an independent benchmark score or mix it with the `100%` development suite or `31/36` independent held-out result.**
+* **Scope Warning:** Both `scenarios_100.json` and `heldout_36.json` are **synthetic and controlled** datasets evaluated offline; **do not present either result as generalized real-world accuracy or universal zero-leakage**.
 
 ---
 
@@ -266,10 +277,10 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Optional LLM configuration (MemoryMesh works **100% offline** by default when no keys are set):
+Optional LLM configuration (MemoryMesh works **100% offline** by default when no keys are set; default `GEMINI_MODEL=gemini-2.5-flash` in `memorymesh/config.py` and `.env.example`):
 ```bash
 cp .env.example .env
-# Optionally set GEMINI_API_KEY=... or OPENAI_API_KEY=...
+# Optionally set GEMINI_API_KEY=... (defaults to gemini-2.5-flash) or OPENAI_API_KEY=...
 ```
 
 ---
@@ -299,7 +310,7 @@ cp .env.example .env
 
 ## 16. API Endpoint Documentation
 
-All endpoints enforce RBAC using `caller_role` (default `"all"`) and persist to a dedicated demo database (`memorymesh_demo.db`, configurable via `MEMORYMESH_DEMO_DB`), separate from benchmark temporary DBs. (`GET /` serves the dashboard HTML UI; the 10 REST API endpoints are listed below.)
+Access-controlled read/write endpoints use the client-supplied `caller_role` selector (default `"all"` on `/stats`, `/ingest`, `/query`, `/graph`, `/audit`, and `/conflicts`) for access policy checks, while review-related actions (`/resolve` and `/nodes/{node_id}/verify`) use the client-supplied `reviewer_id` selector (`/health` and `/benchmarks/report` take neither parameter); neither selector is an authenticated JWT/OIDC identity. State persists to a dedicated demo database (`memorymesh_demo.db`, configurable via `MEMORYMESH_DEMO_DB`), separate from benchmark temporary DBs. (`GET /` serves the dashboard HTML UI; the 10 REST API endpoints are listed below.)
 
 1. **`GET /health`** — Returns API status, active `llm_provider`, `db_name`, and `benchmark_report_available`.
    ```bash
@@ -386,7 +397,7 @@ Start the server (`MEMORYMESH_LLM_MODE=local uvicorn api.app:app --host 127.0.0.
 * **Bounded Lexical/Semantic Matching (No Vector Database or Dense Embeddings):** MemoryMesh retrieval combines normalized keyword overlap (stripping possessive `'s`), bounded concept-to-attribute semantic matching (`runtime`/`interpreter`/`language`/`python` → `python_version`/`base_runtime`/`runtime`; `version`/`release` → `version`/`api_version`/`release`), cautious lexical fallbacks with explicit `Partial Match (Not Specified)` warnings, context/confidence/recency weights, and strict entity isolation/absent-entity abstention—without vector databases or dense embeddings. Open-domain synonyms outside the bounded concept table still require shared lexical tokens or entity names.
 * **Offline Local Extractor Scope (`14` `NOT_SUPPORTED` Raw-NL Scenarios):** `_extract_locally()` handles standard `"<Entity> uses Python <v>"`, `"<Entity>'s <attr> is/changed to <val>"`, and `"<Entity> is/uses/has/migrated to/requires <val>"` patterns with `prod`/`staging`/`dev` env tags. It does not parse multi-clause prose, unpossessive attributes, non-`env` scopes (`region`, `channel`, `tier`), and has a known substring quirk where `"Prod"` in an entity name (e.g., `"Prod Vault"`) injects `context_scope={"env": "prod"}`.
 * **Exact ACL Matching:** `allowed_roles` checks exact membership (plus `"all"` and `"admin"`) without hierarchical role inheritance.
-* **Demo Identity & Authentication Limitation:** The current RBAC demo accepts `caller_role` and `reviewer_id` values supplied by the client. These values demonstrate role-based access enforcement but are not authenticated identities. Production deployment must integrate trusted identity verification through JWT/OIDC or an equivalent authentication layer.
+* **Demo Identity, Auth & Zero-Leakage Limitation:** The current RBAC demo relies on client-supplied `caller_role` (for access policy checks) and `reviewer_id` (for review-related actions) selectors rather than authenticated identities. MemoryMesh does **not** provide production-ready authentication or guarantee universal zero-leakage (the 100-scenario synthetic dev suite recorded `0.0%` leakage across 25 RBAC scenarios, whereas the frozen independent held-out benchmark recorded `75.0%` / `3/4` RBAC zero-leakage pre-remediation). Production deployment must integrate trusted identity verification through JWT/OIDC or an equivalent authentication layer alongside independent security testing.
 * **Single-Node SQLite Persistence:** Designed for single-process local/demo workloads (`threading.Lock` synchronization in FastAPI), not distributed multi-writer deployments.
 
 ### Planned Future Improvements (Not Yet Implemented)

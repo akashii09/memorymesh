@@ -1,26 +1,10 @@
 # MemoryMesh – Conflict-Aware Long-Term AI Memory
 
 > **Hackathon Event:** SNH'26  
-> **Official Deadline:** 6 December 2026  
 > **Selected Track:** AI  
 > **Project Title:** MemoryMesh – Conflict-Aware Long-Term AI Memory  
-> **Repository:** <https://github.com/akashii09/memorymesh> *(base commit `dbb3f76` + pre-submission updates in local workspace)*  
-> **Deployment Status:** Local FastAPI + SQLite application (`http://127.0.0.1:8000`); public cloud deployment pending (`[LIVE_DEPLOYMENT_URL]`). Not publicly accessible yet.
-
----
-
-## Registration & Team Placeholders
-
-| Field | Value |
-|---|---|
-| **Selected Track** | `AI` |
-| **Team Name** | `[TEAM_NAME]` |
-| **Team / Registration ID** | `[TEAM_ID / REGISTRATION_ID]` |
-| **Participant Name(s)** | `[PARTICIPANT_NAMES]` |
-| **Institution / Organization** | `[COLLEGE / ORGANIZATION]` |
-| **Contact Email** | `[CONTACT_EMAIL]` |
-| **Demo Video Link** | `[DEMO_VIDEO_URL]` *(max 5 minutes; script target ~4:30)* |
-| **Live Deployment URL** | `[LIVE_DEPLOYMENT_URL]` *(pending deployment; currently local-only)* |
+> **Repository:** <https://github.com/akashii09/memorymesh>  
+> **Deployment Status:** Local FastAPI + SQLite application (`http://127.0.0.1:8000`); not deployed to a public cloud endpoint.
 
 ---
 
@@ -71,9 +55,9 @@ Instead of blindly appending text chunks, every incoming claim passes through a 
 5. **6-Surface RBAC Enforcement (Demo Scope):**
    - Evaluates `allowed_roles` (`"all"`, `"admin"`, `"support_agent"`, `"devops_lead"`, `"compliance_auditor"`, `"security_admin"`, `"reviewer"`) **first** in retrieval, graph export (`/graph`), audit ledger (`/audit`), ingestion (`/ingest`), conflict resolution (`/resolve`), and verification (`/nodes/{node_id}/verify`).
    - Unauthorized retrieval hits are returned only as `[REDACTED]` `ACCESS_DENIED` entries (`node_id="[REDACTED]"`, `summary="[REDACTED - insufficient permissions]"`) and never reach the LLM synthesizer.
-   - *Important Auth Distinction:* `caller_role` and `reviewer_id` are client-supplied demo selectors to exercise RBAC policy enforcement—not authenticated JWT/OIDC identities.
+   - *Important Auth Distinction:* `caller_role` and `reviewer_id` are **client-supplied demo selectors, not authenticated identities** (no JWT/OIDC verification is implemented, and MemoryMesh does not claim production-ready authentication or universal zero-leakage).
 6. **Hybrid Cloud LLM + Offline Fallback (`LLMAdapter`):**
-   - Supports Google Gemini REST (active `GEMINI_MODEL` configured as `gemini-3.5-flash-lite`; code default `gemini-2.5-flash` in `memorymesh/config.py`; authenticated via `x-goog-api-key` header), optional OpenAI fallback (`gpt-4o-mini`), and 100% offline deterministic mode (`_extract_locally()` + template synthesis).
+   - Supports Google Gemini REST (configured default `GEMINI_MODEL=gemini-2.5-flash` in `memorymesh/config.py` and `.env.example`, authenticated via `x-goog-api-key` header), optional OpenAI fallback (`gpt-4o-mini`), and 100% offline deterministic mode (`_extract_locally()` + template synthesis).
    - Multi-entity anti-conflation instructions constrain Gemini synthesis to retrieved facts and preserve `NEEDS_REVIEW` / `[HISTORICAL ...]` annotations.
 7. **Interactive 6-View Dashboard (`api/static/index.html`):**
    - Single-page vanilla HTML/CSS/JS + SVG app (zero external CDNs) featuring **Overview**, **Memory Explorer** (pan/zoom/filter SVG graph + claim ingestion), **Smart Retrieval** (4-bar score breakdown + exclusion traces), **Conflict Resolution** (side-by-side comparison + `403`/authorized resolution), **Access Control** (6-role matrix + non-destructive probes + audit filters), and **Benchmark Lab** (Structured vs. Raw-NL charts and transparency tables).
@@ -114,7 +98,7 @@ Instead of blindly appending text chunks, every incoming claim passes through a 
 
 - **Provider Selection (`memorymesh/config.py`):** Configured via `.env` / environment variables (`MEMORYMESH_LLM_MODE=auto|local|gemini|openai`). In `auto` mode: Gemini if `GEMINI_API_KEY` is non-empty, else OpenAI if `OPENAI_API_KEY` is non-empty, else `local`.
 - **Google Gemini Integration (`memorymesh/llm_adapter.py`):**
-  - Active configured model (`GEMINI_MODEL` in runtime config): `gemini-3.5-flash-lite` (code/env-template default in `memorymesh/config.py` and `.env.example`: `gemini-2.5-flash`; OpenAI fallback default: `gpt-4o-mini`).
+  - Configured default model (`memorymesh/config.py` and `.env.example`): `gemini-2.5-flash` (overridable via `GEMINI_MODEL` environment variable; OpenAI fallback default: `gpt-4o-mini`).
   - Endpoint: `https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent`.
   - Authentication: `headers={"x-goog-api-key": self.settings.gemini_api_key}` (`timeout=12` seconds).
   - Extraction calls set `responseMimeType: "application/json"` and validate `"entity"`, `"attribute"`, `"value"` keys.
@@ -149,8 +133,8 @@ Instead of blindly appending text chunks, every incoming claim passes through a 
 - **Automated Test Verification:** **`227 passed`** (`python3 -m pytest -p no:cacheprovider -q`).
 - **Frozen Independent Synthetic Held-Out Evaluation (`benchmarks/heldout_36.json`):**
   - Evaluated `36` synthetic scenarios (`9` categories × `4`) with disjoint entities and zero `memorymesh.*` imports in `benchmarks/heldout_dataset.py` (`SHA-256: 0ac292ec8eb321a09fcf1a5b7f317d83f1930baf5213fd6de9d7ca310b1d8815`), running in offline `local` mode (`MEMORYMESH_LLM_MODE=local`).
-  - **Original Pre-Remediation Independent Result (`benchmarks/reports/heldout_benchmark_report.md`):** **`31/36` (`86.1%`)** clean correctness (vs. `7/36` / `19.4%` raw Naive RAG and `10/36` / `27.8%` raw Metadata-RBAC; `3/3` and `4/4` on capable subsets). Original frozen reports and dataset checksums remain preserved unchanged.
-  - **Post-Hoc Remediation Observation:** After targeted retriever fixes (`HO-09`, `HO-33`, `HO-29`), a live check scored **`33/36`** (`3` remaining `nl_paraphrases` extraction failures). **This post-hoc observation is NOT an independent benchmark score.** Both `scenarios_100.json` and `heldout_36.json` are controlled synthetic datasets and **must not be presented as real-world accuracy**.
+  - **Original Pre-Remediation Independent Result (`benchmarks/reports/heldout_benchmark_report.md`):** **`31/36` (`86.1%`)** clean correctness (vs. `7/36` / `19.4%` raw Naive RAG and `10/36` / `27.8%` raw Metadata-RBAC; `3/3` and `4/4` on capable subsets) and **`75.0%` (`3/4`)** RBAC zero-leakage rate (in `HO-29`, the requested `target_entity` appeared in a `low_relevance` exclusion detail string). Original frozen reports and dataset checksums remain preserved unchanged.
+  - **Post-Hoc Remediation Observation (NOT an Independent Benchmark):** Separate from the `100%` development suite and `31/36` (`86.1%`) independent held-out result, a post-hoc check after targeted `retriever.py` fixes (`HO-09`, `HO-33`, `HO-29`) observed **`33/36`** (`3` remaining `nl_paraphrases` extraction failures). **Do not mix this non-independent post-hoc observation with the `100%` development suite or `31/36` independent held-out benchmark.** Both `scenarios_100.json` and `heldout_36.json` are controlled synthetic datasets and **must not be presented as real-world accuracy or universal zero-leakage**.
 - **Live Gemini Verification:** Real Gemini extraction (`extract_claim`) and answer synthesis (`synthesize_answer`) verified interactively via `LLMAdapter` alongside local dashboard checks.
 
 ---
@@ -158,8 +142,8 @@ Instead of blindly appending text chunks, every incoming claim passes through a 
 ## 8. Innovation & Practical Impact
 
 - **Beyond Append-Only RAG:** Treats AI memory as a governable lifecycle state machine rather than immutable text chunks—solving stale version bleed, rumor poisoning, context collisions, and silent downstream dependency invalidation at write time.
-- **Auditability & Zero-Leakage Governance:** Every state transition (`ADD_NEW`, `SUPERSEDE`, `REJECT`, `CONTEST`, `RESOLVE_CONTESTED`, `VERIFY_NODE`, `UNAUTHORIZED_*`) is persisted in an RBAC-filtered `audit_log` suitable for regulated finance, DevOps, and support workflows.
-- **Fail-Safe Hybrid Architecture:** Operates offline at sub-millisecond latency without external API keys while using Google Gemini (`gemini-3.5-flash-lite` configured in active environment; `gemini-2.5-flash` fallback default) for unstructured extraction and synthesis when configured.
+- **Auditability & Role-Scoped Governance:** Every state transition (`ADD_NEW`, `SUPERSEDE`, `REJECT`, `CONTEST`, `RESOLVE_CONTESTED`, `VERIFY_NODE`, `UNAUTHORIZED_*`) is persisted in an RBAC-filtered `audit_log` demonstrating role-scoped access enforcement for regulated finance, DevOps, and support workflows (with production JWT/OIDC identity verification still required before deployment).
+- **Fail-Safe Hybrid Architecture:** Operates offline at sub-millisecond latency without external API keys while using Google Gemini (default `gemini-2.5-flash` via `GEMINI_MODEL`) for unstructured extraction and synthesis when configured.
 
 ---
 
@@ -175,10 +159,10 @@ Instead of blindly appending text chunks, every incoming claim passes through a 
 
 ### Implemented Current Limitations
 1. **No Vector Database or Dense Embeddings:** Retrieval uses normalized keyword overlap, bounded concept-to-attribute semantic matching (`runtime`/`version`), cautious lifecycle lexical fallback with partial-match warnings, and strict entity isolation—without vector databases or dense embeddings; open-domain synonyms outside the bounded concept table will not match lexically.
-2. **Demo Identity Model (No Auth Layer):** `caller_role` and `reviewer_id` are client-supplied parameters demonstrating RBAC enforcement, not cryptographically verified identities.
+2. **Demo Identity Model (No Auth Layer):** `caller_role` and `reviewer_id` are client-supplied demo selectors, not authenticated identities (no JWT/OIDC verification, and no universal zero-leakage claim; the independent held-out suite scored `75.0%` / `3/4` RBAC zero-leakage pre-remediation).
 3. **Offline Extractor Scope (`14` `NOT_SUPPORTED` Raw-NL Scenarios & `3` Held-Out `nl_paraphrases`):** Offline `_extract_locally()` handles migration/version-bump sentences and passive lifecycle states, but does not parse complex multi-clause prose, colloquial phrasings (e.g., `"moved X onto Y from Z"`), unpossessive attributes, or non-`env` context scopes (`region`/`channel`/`tier`), and has a known substring quirk matching `"Prod"` inside entity names (`"Prod Vault"`).
 4. **Local Single-Node Deployment:** Runs locally on SQLite; no public cloud deployment or multi-tenant sharding.
-5. **Synthetic Benchmark Coverage:** Validation rests on `227` automated tests, isolated browser testing, `100` controlled dev scenarios, and `36` frozen synthetic held-out scenarios (`31/36` pre-remediation independent; `33/36` post-hoc remediation observation—NOT independent)—not benchmarked on noisy real-world corpora.
+5. **Synthetic Benchmark Coverage:** Validation rests on `227` automated tests, isolated browser testing, `100` controlled dev scenarios (`100.0%` structured; `86/86` offline Raw-NL + `14` `NOT_SUPPORTED`), and `36` frozen synthetic held-out scenarios (`31/36` = `86.1%` clean correctness & `75.0%` / `3/4` RBAC zero-leakage pre-remediation independent; `33/36` post-hoc remediation observation—NOT independent)—not benchmarked on noisy real-world corpora.
 
 ### Future Scope (Not Yet Implemented)
 - Hybrid dense vector embeddings + SQLite FTS5 / indexed pre-filtering inside Gate 5 alongside exact-entity, temporal, and RBAC gates.

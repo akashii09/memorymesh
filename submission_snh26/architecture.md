@@ -13,7 +13,7 @@ flowchart TB
 
     subgraph Core["MemoryMesh Core Engine (memorymesh/)"]
         CFG["Settings Loader (config.py)<br/>Reads .env / Env Vars · Mode: auto | gemini | openai | local"]
-        LLM["LLMAdapter (llm_adapter.py)<br/>1. Gemini REST (x-goog-api-key header, gemini-3.5-flash-lite active / 2.5-flash default)<br/>2. OpenAI REST (gpt-4o-mini fallback)<br/>3. Offline Local Parser (migrations, multi-claim, templates)"]
+        LLM["LLMAdapter (llm_adapter.py)<br/>1. Gemini REST (x-goog-api-key header, gemini-2.5-flash default via GEMINI_MODEL)<br/>2. OpenAI REST (gpt-4o-mini fallback)<br/>3. Offline Local Parser (migrations, multi-claim, templates)"]
         NLP["NL Parser (nl_parser.py)<br/>Grounded Temporal & Scope Parsing · Migration & Anaphora Clarification"]
         ENG["MemoryEngine (engine.py)<br/>Write RBAC · 7 Conflict Actions<br/>Corroboration Math · BFS NEEDS_REVIEW Cascade"]
         RET["MemoryRetriever (retriever.py)<br/>5 Sequential Gates · Bounded Concept-Attribute Match<br/>Strict Entity Isolation & Absent-Entity Abstention (No Vector DB)"]
@@ -85,4 +85,13 @@ Every node returned by `store.get_all_nodes()` passes sequentially through **5 s
 - **`GET /graph` & `GET /stats`:** Compute RBAC-filtered nodes, edges (hiding any edge touching an inaccessible endpoint), and summary metrics for `caller_role`.
 - **`GET /audit`:** Returns newest-first `audit_log` rows filtered so non-admin callers never see unauthorized nodes, edge endpoints, or restricted values (`[REDACTED]`).
 - **`GET /conflicts` & `POST /resolve` & `POST /nodes/{id}/verify`:** Group accessible `CONTESTED` claims, allowlisted reviewer check (`admin`, `compliance_auditor`, `reviewer`), atomically promote the winning claim (`active`) and archive losers (`historical` + `SUPERSEDES` + BFS `NEEDS_REVIEW`), or verify `NEEDS_REVIEW` nodes back to `active`.
-- **Important Deployment & Auth Scope:** The current system runs locally on single-node SQLite; `caller_role` and `reviewer_id` are demo selectors for exercising RBAC policies and must be backed by JWT/OIDC authentication before multi-user production deployment.
+- **Important Deployment & Auth Scope:** The current system runs locally on single-node SQLite. `caller_role` and `reviewer_id` are **client-supplied demo selectors, not authenticated identities**, used only to exercise RBAC policy enforcement locally. MemoryMesh does **not** provide production-ready authentication and must be backed by JWT/OIDC identity verification before multi-user production deployment.
+
+---
+
+## 5. Evaluation & Security Scope Disclosures
+
+- **Synthetic Development Benchmark (`benchmarks/scenarios_100.json`):** `100.0%` clean retrieval accuracy (`100/100` structured; `86/86` supported offline Raw-NL with `14` `NOT_SUPPORTED`) and `0.0%` leakage across its `25` synthetic RBAC scenarios (`benchmarks/reports/benchmark_report.json`).
+- **Frozen Independent Held-Out Benchmark (`benchmarks/heldout_36.json`):** **`31/36` (`86.1%`)** clean retrieval correctness and **`75.0%` (`3/4` scenarios)** RBAC zero-leakage rate in the preserved pre-remediation evaluation (`benchmarks/reports/heldout_benchmark_report.md` and `heldout_benchmark_report.public.json`, where `HO-29` echoed `target_entity` in `low_relevance` exclusion detail).
+- **Post-Hoc Remediation Observation (Non-Independent):** A subsequent check after targeted fixes in `memorymesh/retriever.py` (`HO-09`, `HO-33`, `HO-29`) observed `33/36` (`3` `nl_paraphrases` extraction failures remaining). This is a **non-independent post-hoc observation**, never equivalent to or mixed with the `100%` development suite or `31/36` (`86.1%`) independent held-out result.
+- **No Universal Zero-Leakage Claim:** Controlled synthetic benchmarks validate deterministic rule behavior under offline local mode (`MEMORYMESH_LLM_MODE=local`); they do not establish generalized real-world accuracy or universal zero-leakage.
